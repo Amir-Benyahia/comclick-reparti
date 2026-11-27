@@ -3,6 +3,9 @@ import { Routes, Route, Link } from 'react-router-dom'
 import Table from './pages/Table.jsx'
 import Mobile from './pages/Mobile.jsx'
 import Cuisine from './pages/Cuisine.jsx'
+import Reception from './pages/Reception.jsx'
+import AppHome from './pages/app/AppHome.jsx'
+import Invite from './pages/app/Invite.jsx'
 
 function Home() {
   return (
@@ -14,7 +17,7 @@ function Home() {
 
       <section className="home-hero">
         <div className="home-hero-copy">
-          <p className="eyebrow">CUISINE & ART DE RECEVOIR</p>
+          <p className="eyebrow">CUISINE &amp; ART DE RECEVOIR</p>
           <h1>L'art de bien <em>recevoir.</em></h1>
           <p className="home-intro">Une expérience gastronomique où le service se fait discret et chaque détail compte.</p>
           <a className="home-hero-link" href="#interfaces">Découvrir nos espaces <span aria-hidden="true">↗</span></a>
@@ -32,23 +35,33 @@ function Home() {
           <p>Explorez les interfaces du restaurant. Les informations circulent en temps réel entre les différents appareils.</p>
         </div>
         <div className="home-space-grid">
+          <Link className="home-space-card" to="/app">
+            <span className="home-space-number">01 / CLIENT</span>
+            <span className="home-space-title">Réserver &amp; menus <span>↗</span></span>
+            <span className="home-space-desc">Créer un compte, voir le menu du jour et demander une table.</span>
+          </Link>
+          <Link className="home-space-card" to="/reception">
+            <span className="home-space-number">02 / RÉCEPTION</span>
+            <span className="home-space-title">Réception &amp; salle <span>↗</span></span>
+            <span className="home-space-desc">Valider les réservations, proposer des alternatives et gérer les tables.</span>
+          </Link>
           <Link className="home-space-card" to="/table/1">
-            <span className="home-space-number">01 / TABLE</span>
+            <span className="home-space-number">03 / TABLE</span>
             <span className="home-space-title">La table tactile <span>↗</span></span>
             <span className="home-space-desc">Choisir et partager un moment gourmand.</span>
           </Link>
           <Link className="home-space-card" to="/m/1/1">
-            <span className="home-space-number">02 / INVITÉ</span>
+            <span className="home-space-number">04 / INVITÉ</span>
             <span className="home-space-title">Mon espace privé <span>↗</span></span>
             <span className="home-space-desc">Allergies, préférences et détails du repas.</span>
           </Link>
           <Link className="home-space-card" to="/cuisine">
-            <span className="home-space-number">03 / CUISINE</span>
+            <span className="home-space-number">05 / CUISINE</span>
             <span className="home-space-title">Les bons de cuisine <span>↗</span></span>
             <span className="home-space-desc">Suivre les commandes en temps réel.</span>
           </Link>
           <Link className="home-space-card" to="/table/2">
-            <span className="home-space-number">04 / DÉMONSTRATION</span>
+            <span className="home-space-number">06 / DÉMONSTRATION</span>
             <span className="home-space-title">Explorer la table 2 <span>↗</span></span>
             <span className="home-space-desc">Une seconde table, une expérience partagée.</span>
           </Link>
@@ -63,9 +76,12 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/reception" element={<Reception />} />
       <Route path="/cuisine" element={<Cuisine />} />
       <Route path="/table/:tableId" element={<Table />} />
       <Route path="/m/:tableId/:seat" element={<Mobile />} />
+      <Route path="/app" element={<AppHome />} />
+      <Route path="/app/invite/:code" element={<Invite />} />
     </Routes>
   )
 }
