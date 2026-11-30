@@ -1,26 +1,40 @@
-// Réserver une table : personnes, jour, créneau, puis coordonnées.
-// Si un créneau est complet, on peut s'inscrire sur la liste d'attente.
+// Demander une réservation : personnes, jour, créneau, emplacement (Intérieur / Extérieur), puis validation.
+// La demande est envoyée au réceptionniste qui l'accepte, la refuse ou propose une alternative.
 import { useEffect, useState } from 'react'
 import { socket } from '../../socket.js'
 import { MSG } from '../../../shared/messages.js'
 import { DIETS } from '../../../shared/menu.js'
 import { MAX_GUESTS, OCCASIONS, PLACEMENTS, nextDays, formatDay, tablesNeeded } from '../../../shared/booking.js'
 
-const EMPTY_FORM = { name: '', phone: '', occasion: 'Aucune', placement: 'Pas de préférence', diets: [], note: '' }
-
-export default function Booking({ onSeeMine }) {
+export default function Booking({ account, onSeeMine }) {
   const days = nextDays()
   const [guests, setGuests] = useState(2)
   const [date, setDate] = useState(days[0])
   const [services, setServices] = useState(null)
   const [time, setTime] = useState(null)
-  const [waiting, setWaiting] = useState(false) // mode liste d'attente
+  const [waiting, setWaiting] = useState(false)
   const [step, setStep] = useState('choix') // choix, infos, fait
-  const [form, setForm] = useState(EMPTY_FORM)
+  const [form, setForm] = useState({
+    name: account?.name ?? '',
+    phone: account?.phone ?? '',
+    occasion: 'Aucune',
+    placement: 'Intérieur',
+    diets: [],
+    note: '',
+  })
   const [error, setError] = useState(null)
   const [done, setDone] = useState(null)
 
-  // A chaque changement de jour ou de nombre de personnes, on redemande les créneaux.
+  useEffect(() => {
+    if (account) {
+      setForm((f) => ({
+        ...f,
+        name: f.name || account.name,
+        phone: f.phone || account.phone,
+      }))
+    }
+  }, [account])
+
   useEffect(() => {
     setTime(null)
     setServices(null)
@@ -43,31 +57,53 @@ export default function Booking({ onSeeMine }) {
   }
 
   function restart() {
-    setStep('choix'); setDone(null); setWaiting(false); setForm(EMPTY_FORM); setTime(null)
+    setStep('choix')
+    setDone(null)
+    setWaiting(false)
+    setTime(null)
+    setForm({
+      name: account?.name ?? '',
+      phone: account?.phone ?? '',
+      occasion: 'Aucune',
+      placement: 'Intérieur',
+      diets: [],
+      note: '',
+    })
   }
 
   if (step === 'fait') {
     return (
-      <section className="card center-text">
+      <section className="card center-text appear">
         <div className="big-check">{done.waiting ? '…' : '✓'}</div>
-        <h2>{done.waiting ? "Vous êtes sur la liste d'attente" : 'Table réservée'}</h2>
-        <p>{formatDay(done.date, true)} à {done.time}<br />{done.guests} personne(s) au nom de {done.name}</p>
-        {done.waiting
-          ? <p className="muted small">On vous prévient ici dès qu'une table se libère.</p>
-          : <p className="muted small">Code de réservation <strong>{done.id}</strong>. Partagez le lien à vos invités depuis Mes réservations.</p>}
-        <button className="wide" onClick={onSeeMine}>Voir mes réservations</button>
-        <button className="wide ghost" onClick={restart}>Nouvelle réservation</button>
+        <h2>{done.waiting ? "Vous êtes sur la liste d'attente" : 'Demande envoyée'}</h2>
+        <p>
+          {formatDay(done.date, true)} à {done.time}<br />
+          {done.guests} personne(s) · {done.placement || 'Salle'}<br />
+          Au nom de {done.name}
+        </p>
+        {done.waiting ? (
+          <p className="muted small">On vous prévient ici dès qu'une table se libère.</p>
+        ) : (
+          <p className="muted small">
+            Code <strong>{done.id}</strong>. La réception vérifie les disponibilités et vous répondra ici en temps réel.
+          </p>
+        )}
+        <button className="wide" onClick={onSeeMine}>Suivre ma demande</button>
+        <button className="wide ghost" onClick={restart}>Nouvelle demande</button>
       </section>
     )
   }
 
   if (step === 'infos') {
     return (
-      <section className="card">
+      <section className="card appear">
         <button className="link" onClick={() => setStep('choix')}>‹ Retour</button>
         {waiting && <p className="tag-wait">Liste d'attente</p>}
         <h2>{formatDay(date, true)} à {time}</h2>
-        <p className="muted">{guests} personne(s){tablesNeeded(guests) > 1 && ', deux tables couplées'}</p>
+        <p className="muted">
+          {guests} personne(s){tablesNeeded(guests) > 1 && ' · deux tables couplées'}
+          {!waiting && ` · ${form.placement}`}
+        </p>
 
         <label className="field">Nom<input value={form.name} onChange={(e) => set('name', e.target.value)} /></label>
         <label className="field">Téléphone<input type="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} /></label>
@@ -81,15 +117,8 @@ export default function Booking({ onSeeMine }) {
               ))}
             </div>
 
-            <h3>Placement souhaité</h3>
-            <div className="chips">
-              {PLACEMENTS.map((p) => (
-                <button key={p} className={'chip-btn' + (form.placement === p ? ' on' : '')} onClick={() => set('placement', p)}>{p}</button>
-              ))}
-            </div>
-
             <h3>Vos régimes</h3>
-            <p className="muted small">Vos invités pourront donner les leurs avec un lien après la réservation.</p>
+            <p className="muted small">Vos invités pourront donner les leurs avec un lien après confirmation.</p>
             <div className="chips">
               {DIETS.map((d) => (
                 <button key={d} className={'chip-btn' + (form.diets.includes(d) ? ' on' : '')} onClick={() => toggleDiet(d)}>{d}</button>
@@ -101,7 +130,7 @@ export default function Booking({ onSeeMine }) {
         )}
 
         <button className="wide" disabled={!form.name.trim() || !form.phone.trim()} onClick={confirm}>
-          {waiting ? "M'inscrire sur la liste d'attente" : 'Confirmer la réservation'}
+          {waiting ? "M'inscrire sur la liste d'attente" : 'Envoyer la demande à la réception'}
         </button>
       </section>
     )
@@ -118,8 +147,17 @@ export default function Booking({ onSeeMine }) {
           <span>{guests}</span>
           <button className="ghost" disabled={guests >= MAX_GUESTS} onClick={() => setGuests(guests + 1)}>+</button>
         </div>
-        {guests > 4 && <p className="muted small">À partir de 5, on vous installe sur deux tables couplées.</p>}
+        {guests > 4 && <p className="muted small">À partir de 5, deux tables couplées sont nécessaires.</p>}
         {guests >= MAX_GUESTS && <p className="muted small">Pour plus de {MAX_GUESTS} personnes, appelez le restaurant.</p>}
+      </section>
+
+      <section className="card">
+        <h3 className="first">Emplacement souhaité</h3>
+        <div className="chips">
+          {PLACEMENTS.map((p) => (
+            <button key={p} className={'chip-btn' + (form.placement === p ? ' on' : '')} onClick={() => set('placement', p)}>{p}</button>
+          ))}
+        </div>
       </section>
 
       <section className="card">
@@ -146,14 +184,17 @@ export default function Booking({ onSeeMine }) {
             <div className="muted small">{s.label}</div>
             <div className="slots">
               {s.slots.map((slot) => {
-                // En mode liste d'attente, on choisit au contraire un créneau complet.
-                const selectable = waiting ? !slot.free && !slot.past : slot.free
+                const selectable = waiting ? !slot.free && !slot.past : !slot.past
+                const zoneTight =
+                  (form.placement === 'Extérieur' && slot.freeExterior < tablesNeeded(guests)) ||
+                  (form.placement === 'Intérieur' && slot.freeInterior < tablesNeeded(guests))
                 return (
                   <button
                     key={slot.time}
                     className={'slot' + (time === slot.time ? ' on' : '') + (waiting && selectable ? ' full' : '')}
                     disabled={!selectable}
                     onClick={() => setTime(slot.time)}
+                    title={zoneTight ? 'Emplacement souhaité complet — alternative possible' : undefined}
                   >
                     {slot.time}
                   </button>
@@ -162,9 +203,21 @@ export default function Booking({ onSeeMine }) {
             </div>
           </div>
         ))}
-        {services && !waiting && allSlots.every((x) => !x.free) && (
-          <p className="muted small">Complet ce jour-là. Essayez un autre jour ou la liste d'attente.</p>
-        )}
+        {time && (() => {
+          const picked = allSlots.find((s) => s.time === time)
+          if (!picked) return null
+          const needed = tablesNeeded(guests)
+          const extTight = form.placement === 'Extérieur' && picked.freeExterior < needed
+          const intTight = form.placement === 'Intérieur' && picked.freeInterior < needed
+          if (extTight || intTight) {
+            return (
+              <p className="hint small" style={{ marginTop: 10 }}>
+                La zone <strong>{form.placement}</strong> semble complète à {time}. Vous pouvez tout de même envoyer votre demande : la réception pourra vous proposer une alternative.
+              </p>
+            )
+          }
+          return null
+        })()}
       </section>
 
       <button className="wide sticky" disabled={!time} onClick={() => setStep('infos')}>

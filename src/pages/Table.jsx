@@ -52,6 +52,15 @@ export default function Table() {
   // Si la table est couplée, le compteur et le bouton valent pour les deux tables.
   const { roundOpen, ready, validated, clients, paid, tableIds } = table.group
   const linked = tableIds.length > 1
+  // Dès que tous les plats de cette table sont prêts, prévenir les convives.
+  // Une nouvelle commande non prête empêche d'afficher ce message.
+  const orderReady = table.items.length > 0
+    && table.items.every((item) => item.status === 'pret' || item.status === 'servi')
+    && table.items.some((item) => item.status === 'pret')
+  // Après l'envoi, la table montre le médaillon C jusqu'à la fin de la préparation.
+  const orderWaiting = table.items.some((item) =>
+    item.status === 'envoye' || item.status === 'preparation'
+  )
 
   // Un QR par place : il contient le numéro de place, donc le téléphone
   // se lie directement à la zone qui est devant le client.
@@ -77,21 +86,38 @@ export default function Table() {
           {linked ? <span className="linked">Tables {tableIds.join(' + ')} couplées</span> : `Table ${tableId}`}
         </div>
         <div className="center-action">
-          {justSent && <div className="sent-msg">Commande envoyée en cuisine</div>}
-          {!justSent && ready && (
+          {roundOpen && !justSent && ready ? (
             <button className="send" onClick={send}>Envoyer la commande en cuisine</button>
-          )}
-          {!justSent && !ready && roundOpen && (
+          ) : roundOpen && !justSent ? (
             <p className="muted">{validated} / {clients} client(s) ont validé{linked ? ' sur les deux tables' : ''}</p>
-          )}
-          {!justSent && !roundOpen && paid > 0 && (
+          ) : orderWaiting ? (
+            <div className="table-order-medallion" role="status" aria-live="polite">
+              <span className="table-medallion-ornament" aria-hidden="true">❧</span>
+              <span className="table-medallion-icon" aria-hidden="true">♨</span>
+              <strong>Votre commande<br />est en cuisine</strong>
+            </div>
+          ) : orderReady ? (
+            <div className="table-order-medallion table-order-medallion-ready" role="status" aria-live="polite">
+              <span className="table-medallion-ornament" aria-hidden="true">❧</span>
+              <span className="table-medallion-icon" aria-hidden="true">♨</span>
+              <strong>Commande prête !</strong>
+              <span className="table-medallion-divider" aria-hidden="true">✦</span>
+              <span className="table-medallion-caption">Le serveur va vous servir.</span>
+            </div>
+          ) : justSent ? (
+            <div className="sent-msg">Commande envoyée en cuisine</div>
+          ) : paid > 0 ? (
             <p className={paid === clients ? 'sent-msg' : 'muted'}>
               {paid === clients ? 'Addition réglée, merci !' : `Addition : ${paid} / ${clients} ont payé`}
             </p>
+          ) : (
+            <p className="muted">Bienvenue, touchez votre zone pour commander</p>
           )}
-          {!justSent && !roundOpen && paid === 0 && <p className="muted">Bienvenue, touchez votre zone pour commander</p>}
         </div>
         <div className="center-logo">
+          <button disabled={!connected || !!table.assistance} onClick={() => socket.emit(MSG.ASSIST_REQUEST, { tableId })}>
+            {table.assistance ? "Serveur appelé" : "Appeler le serveur"}
+          </button>
           COMCLICK
           <ConnectionBadge connected={connected} />
         </div>

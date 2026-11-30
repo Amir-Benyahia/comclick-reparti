@@ -1,4 +1,4 @@
-// Les règles de réservation, communes au serveur et à l'appli téléphone.
+// Les règles de réservation, communes au serveur, à l'appli téléphone et à la réception.
 
 export const TABLES = 6 // tables de 4 places dans la salle
 export const SEATS_PER_TABLE = 4
@@ -11,9 +11,34 @@ export const SERVICES = {
   soir: { label: 'Dîner', slots: ['19:00', '19:30', '20:00', '20:30', '21:00'] },
 }
 
-export const PLACEMENTS = ['Pas de préférence', 'Coin calme', 'Près de la fenêtre', 'Vue sur la cuisine']
+// Emplacements du restaurant selon le scénario : Intérieur (tables 1 à 4) et Extérieur (tables 5 à 6).
+export const ZONES = ['Intérieur', 'Extérieur']
+
+export const TABLE_ZONES = {
+  1: 'Intérieur',
+  2: 'Intérieur',
+  3: 'Intérieur',
+  4: 'Intérieur',
+  5: 'Extérieur',
+  6: 'Extérieur',
+}
+
+export const PLACEMENTS = ['Intérieur', 'Extérieur', 'Pas de préférence']
 
 export const OCCASIONS = ['Aucune', 'Anniversaire', 'Repas d\'affaires', 'En amoureux', 'Fête de famille']
+
+export function zoneOfTable(tableId) {
+  return TABLE_ZONES[Number(tableId)] ?? 'Intérieur'
+}
+
+export function tablesInZone(placement) {
+  if (placement === 'Intérieur' || placement === 'Extérieur') {
+    return Object.entries(TABLE_ZONES)
+      .filter(([, zone]) => zone === placement)
+      .map(([id]) => Number(id))
+  }
+  return Array.from({ length: TABLES }, (_, i) => i + 1)
+}
 
 export function tablesNeeded(guests) {
   return Math.ceil(guests / SEATS_PER_TABLE)

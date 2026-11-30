@@ -19,11 +19,16 @@ export const MSG = {
   EDIT_REQUEST: 'edit:request', // le téléphone envoie la modification : { tableId, clientId, itemId, mods }
   EDIT_ANSWER: 'edit:answer', // la cuisine accepte ou refuse : { tableId, itemId, accepted }
 
-  // appli téléphone, hors du restaurant
+  // appli téléphone & réception, hors du restaurant / accueil
+  ACCOUNT_SET: 'account:set', // le client crée ou met à jour son compte : { name, phone, email }
   RESA_AVAILABILITY: 'resa:availability', // créneaux libres : { date, guests }, réponse { services }
-  RESA_CREATE: 'resa:create', // réserver : { date, time, guests, name, phone, occasion, diets, note }, réponse { resa } ou { error }
+  RESA_CREATE: 'resa:create', // demande de réservation : { date, time, guests, name, phone, occasion, placement, diets, note }
   RESA_CANCEL: 'resa:cancel', // annuler : { id }
-  RESA_ASSIGN: 'resa:assign', // la réception attribue les tables d'une réservation : { id, tableIds }
+  RESA_ACCEPT: 'resa:accept', // la réception accepte la demande et attribue les tables : { id, tableIds }
+  RESA_REFUSE: 'resa:refuse', // la réception refuse la demande : { id, reason }
+  RESA_PROPOSE: 'resa:propose', // la réception propose une alternative : { id, date, time, placement, note }
+  RESA_ALT_ANSWER: 'resa:alt-answer', // le client accepte ou refuse l'alternative : { id, accepted }
+  RESA_ASSIGN: 'resa:assign', // la réception modifie/attribue les tables d'une réservation : { id, tableIds }
   RESA_SEAT: 'resa:seat', // à l'arrivée, la réception installe le groupe sur ses tables : { id }
   RESA_CONFIRM: 'resa:confirm', // le client confirme sa venue après le rappel : { id }
   RESA_INVITE_INFO: 'resa:invite-info', // un invité ouvre le lien partagé : { code }, réponse { info } ou { error }
@@ -36,14 +41,18 @@ export const MSG = {
   PAY: 'pay', // payer sur le téléphone : { tableId, clientId, scope: 'moi' ou 'table' }
   REVIEW_ADD: 'review:add', // avis après le repas : { tableId, clientId, stars, comment }
 
+  TICKET_START: 'ticket:start', // la cuisine commence les plats envoyés d'une table : { tableId }
   TICKET_READY: 'ticket:ready', // la cuisine a fini un plat : { tableId, itemId }
+  ASSIST_REQUEST: 'assist:request',
+  ASSIST_RESOLVE: 'assist:resolve',
+  WAITER_RESERVATIONS: 'waiter:reservations',
   DISH_SERVED: 'dish:served', // le serveur a apporté le plat : { tableId, itemId }
 
   // serveur -> appareils
   TABLE_STATE: 'table:state', // état d'une table, envoyé à la table et aux téléphones (sans les régimes)
   ALL_STATE: 'all:state', // état de toutes les tables, envoyé au personnel
   RESA_LIST: 'resa:list', // réservations, liste d'attente et avis, envoyé à la réception
-  DEVICE_STATE: 'device:state', // ses réservations et sa liste d'attente, envoyé à l'appli d'un téléphone
+  DEVICE_STATE: 'device:state', // compte, réservations et liste d'attente, envoyé à l'appli d'un téléphone
   DISH_READY: 'dish:ready', // notification pour le serveur : { tableId, dishName }
 }
 

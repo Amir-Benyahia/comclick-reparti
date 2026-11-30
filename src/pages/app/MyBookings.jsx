@@ -5,10 +5,24 @@ import { socket } from '../../socket.js'
 import { MSG } from '../../../shared/messages.js'
 import { formatDay } from '../../../shared/booking.js'
 
-const STATUS = { confirmee: 'Confirmée', installee: 'Vous êtes à table', annulee: 'Annulée' }
+const STATUS = {
+  en_attente: 'En attente de validation',
+  alternative: 'Alternative proposée',
+  confirmee: 'Confirmée',
+  refusee: 'Refusée',
+  installee: 'Vous êtes à table',
+  annulee: 'Annulée',
+}
+const STATUS_CLASS = {
+  en_attente: 'envoye',
+  alternative: 'envoye',
+  confirmee: 'pret',
+  refusee: 'servi',
+  installee: 'pret',
+  annulee: 'servi',
+}
 const WAIT = { attente: "Sur liste d'attente", proposee: 'Table libérée !', annulee: 'Abandonnée' }
 
-// Le lien que l'on partage aux invités. Avec l'IP du PC pour qu'il marche depuis un autre téléphone.
 function useInviteBase() {
   const [base, setBase] = useState(location.origin)
   useEffect(() => {
@@ -76,26 +90,39 @@ export default function MyBookings({ mine }) {
         </section>
       ))}
 
-      {resas.map((r) => (
-        <section key={r.id} className={'card' + (r.status === 'annulee' ? ' faded' : '')}>
-          <div className="item-line">
-            <h2>{formatDay(r.date, true)} à {r.time}</h2>
-            <span className={'status ' + (r.status === 'annulee' ? 'servi' : 'pret')}>{STATUS[r.status]}</span>
-          </div>
-          <p>{r.guests} personne(s) au nom de {r.name}</p>
-          <p className="muted small">
-            Code <strong>{r.id}</strong>
-            {r.occasion !== 'Aucune' && ` · ${r.occasion}`}
-            {r.placement !== 'Pas de préférence' && ` · ${r.placement}`}
-            {r.confirmed && ' · venue confirmée ✓'}
-          </p>
-          {r.status === 'installee' && <p className="small">Table {r.tableIds.join(' + ')}</p>}
-          {r.status === 'confirmee' && <Invite resa={r} base={base} />}
-          {r.status === 'confirmee' && (
-            <button className="wide ghost" onClick={() => socket.emit(MSG.RESA_CANCEL, { id: r.id })}>Annuler la réservation</button>
-          )}
-        </section>
-      ))}
+      {resas.map((r) => {
+        const inactive = r.status === 'annulee' || r.status === 'refusee'
+        return (
+          <section key={r.id} className={'card' + (inactive ? ' faded' : '')}>
+            <div className="item-line">
+              <h2>{formatDay(r.date, true)} à {r.time}</h2>
+              <span className={'status ' + (STATUS_CLASS[r.status] ?? 'envoye')}>{STATUS[r.status] ?? r.status}</span>
+            </div>
+            <p>{r.guests} personne(s) · {r.placement} · au nom de {r.name}</p>
+            <p className="muted small">
+              Code <strong>{r.id}</strong>
+              {r.occasion !== 'Aucune' && ` · ${r.occasion}`}
+              {r.confirmed && ' · venue confirmée ✓'}
+            </p>
+            {r.status === 'en_attente' && (
+              <p className="hint small">Demande en cours d'examen par la réception.</p>
+            )}
+            {r.status === 'refusee' && r.refuseReason && (
+              <p className="error small">Motif : {r.refuseReason}</p>
+            )}
+            {r.status === 'confirmee' && r.tableIds.length > 0 && (
+              <p className="ok-text small">Table attribuée : Table {r.tableIds.join(' + ')}</p>
+            )}
+            {r.status === 'installee' && <p className="small">Table {r.tableIds.join(' + ')}</p>}
+            {r.status === 'confirmee' && <Invite resa={r} base={base} />}
+            {['en_attente', 'alternative', 'confirmee'].includes(r.status) && (
+              <button className="wide ghost" style={{ marginTop: 10 }} onClick={() => socket.emit(MSG.RESA_CANCEL, { id: r.id })}>
+                Annuler la réservation
+              </button>
+            )}
+          </section>
+        )
+      })}
     </>
   )
 }
