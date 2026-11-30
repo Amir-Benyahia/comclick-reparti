@@ -22,7 +22,7 @@ const SEATS = 4
 //             status : en_attente, acceptee, refusee, expiree
 const tables = {}
 function emptyTable(id, open = false) {
-  return { id, open, clients: [], items: [], linked: null, announced: [] }
+  return { id, open, clients: [], items: [], linked: null, announced: [], assistance: null }
 }
 for (let id = 1; id <= 6; id++) tables[id] = emptyTable(id)
 resas.seed()
@@ -80,7 +80,12 @@ function sendTable(tableId) {
   io.to('staff').emit(MSG.ALL_STATE, Object.values(tables))
 }
 
+function waiterReservations() {
+  return resas.reservations.filter(r => ['confirmee', 'installee'].includes(r.status)).map(({id, name, date, time, guests, placement, tableIds, status}) => ({id, name, date, time, guests, placement, tableIds, status}))
+}
+
 function sendReservations() {
+  io.to('serveur').emit(MSG.WAITER_RESERVATIONS, waiterReservations())
   io.to('reception').emit(MSG.RESA_LIST, {
     reservations: resas.reservations,
     waitlist: resas.waitlist,
@@ -132,6 +137,7 @@ io.on('connection', (socket) => {
       socket.join(role)
       socket.emit(MSG.ALL_STATE, Object.values(tables))
       if (role === 'reception') sendReservations()
+      if (role === 'serveur') socket.emit(MSG.WAITER_RESERVATIONS, waiterReservations())
     }
     console.log(`[join] ${role}${tableId ? ' table ' + tableId : ''}`)
   })
@@ -491,15 +497,30 @@ io.on('connection', (socket) => {
     if (!item || !['envoye', 'preparation'].includes(item.status)) return
     item.status = 'pret'
     sendTable(tableId)
-    io.to('serveur').emit(MSG.DISH_READY, { tableId, dishName: findDish(item.dishId).name })
+    io.to('serveur').emit(MSG.DISH_READY, { tableId, itemId, dishName: findDish(item.dishId).name })
   })
 
+  socket.on(MSG.ASSIST_REQUEST, ({ tableId }, reply) => {
+    const table = tables[tableId]
+    if (!table?.open || !socket.rooms.has('table:' + tableId)) return reply?.({error: 'Table indisponible.'})
+    if (!table.assistance) table.assistance = { at: Date.now() }
+    sendTable(tableId)
+    reply?.({ok: true})
+  })
+  socket.on(MSG.ASSIST_RESOLVE, ({ tableId }, reply) => {
+    const table = tables[tableId]
+    if (!socket.rooms.has('serveur') || !table?.open || !table.assistance) return reply?.({error: 'Appel indisponible.'})
+    table.assistance = null
+    sendTable(tableId)
+    reply?.({ok: true})
+  })
   // ----- Serveur -----
-  socket.on(MSG.DISH_SERVED, ({ tableId, itemId }) => {
+  socket.on(MSG.DISH_SERVED, ({ tableId, itemId }, reply) => {
     const item = tables[tableId]?.items.find((i) => i.id === itemId)
-    if (!item) return
+    if (!socket.rooms.has('serveur') || item?.status !== 'pret') return reply?.({error: 'Ce plat ne peut pas être servi.'})
     item.status = 'servi'
     sendTable(tableId)
+    reply?.({ok: true})
   })
 })
 

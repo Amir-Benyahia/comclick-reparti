@@ -43,6 +43,9 @@ export const MSG = {
 
   TICKET_START: 'ticket:start', // la cuisine commence les plats envoyés d'une table : { tableId }
   TICKET_READY: 'ticket:ready', // la cuisine a fini un plat : { tableId, itemId }
+  ASSIST_REQUEST: 'assist:request',
+  ASSIST_RESOLVE: 'assist:resolve',
+  WAITER_RESERVATIONS: 'waiter:reservations',
   DISH_SERVED: 'dish:served', // le serveur a apporté le plat : { tableId, itemId }
 
   // serveur -> appareils
