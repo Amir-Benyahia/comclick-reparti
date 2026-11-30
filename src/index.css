@@ -510,3 +510,23 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
 .rx-ready-list { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; }
 .rx-ready-table { border: 1px solid #afc49d; background: #fbfdf8; padding: 7px 10px; border-radius: 8px; font-size: .88rem; font-weight: 600; }
 .rx-ready-alerts .ghost { color: #35562f; border-color: #84a271; }
+
+/* Attente de la commande sur la table tactile. */
+.table-waiting-alert {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 14px 18px;
+  background: #faeddc;
+  border: 2px solid #d5ab7c;
+  border-radius: 12px;
+  color: #885533;
+  text-align: left;
+}
+.table-waiting-alert > div { display: flex; flex-direction: column; gap: 5px; }
+.table-waiting-alert strong { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(1.05rem,2vw,1.5rem); }
+.table-waiting-alert span:not(.table-waiting-spinner) { font-size: .83rem; line-height: 1.35; }
+.table-waiting-spinner { display: inline-block; flex: 0 0 28px; width: 28px; height: 28px; border: 3px solid #ddc4a4; border-top-color: #9c6039; border-radius: 50%; animation: kitchen-wait-spin 1.1s linear infinite; }
+@keyframes kitchen-wait-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .table-waiting-spinner { animation: none; } }
