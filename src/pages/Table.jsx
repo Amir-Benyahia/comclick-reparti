@@ -57,7 +57,7 @@ export default function Table() {
   const orderReady = table.items.length > 0
     && table.items.every((item) => item.status === 'pret' || item.status === 'servi')
     && table.items.some((item) => item.status === 'pret')
-  // Tant qu'un plat envoyé n'est pas prêt, on laisse le message d'attente.
+  // Les plats envoyés restent suivis sans afficher le grand panneau d'attente.
   const orderWaiting = table.items.some((item) =>
     item.status === 'envoye' || item.status === 'preparation'
   )
@@ -91,13 +91,7 @@ export default function Table() {
           ) : roundOpen && !justSent ? (
             <p className="muted">{validated} / {clients} client(s) ont validé{linked ? ' sur les deux tables' : ''}</p>
           ) : orderWaiting ? (
-            <div className="table-waiting-alert" role="status" aria-live="polite">
-              <span className="table-waiting-spinner" aria-hidden="true" />
-              <div>
-                <strong>Commande en cours de préparation…</strong>
-                <span>Notre équipe prépare vos plats. Merci de patienter.</span>
-              </div>
-            </div>
+            <p className="sent-msg" role="status">Commande envoyée en cuisine</p>
           ) : orderReady ? (
             <div className="table-ready-alert" role="status" aria-live="polite">
               <strong>Commande prête !</strong>
