@@ -52,6 +52,11 @@ export default function Table() {
   // Si la table est couplée, le compteur et le bouton valent pour les deux tables.
   const { roundOpen, ready, validated, clients, paid, tableIds } = table.group
   const linked = tableIds.length > 1
+  // Dès que tous les plats de cette table sont prêts, prévenir les convives.
+  // Une nouvelle commande non prête empêche d'afficher ce message.
+  const orderReady = table.items.length > 0
+    && table.items.every((item) => item.status === 'pret' || item.status === 'servi')
+    && table.items.some((item) => item.status === 'pret')
 
   // Un QR par place : il contient le numéro de place, donc le téléphone
   // se lie directement à la zone qui est devant le client.
@@ -77,19 +82,25 @@ export default function Table() {
           {linked ? <span className="linked">Tables {tableIds.join(' + ')} couplées</span> : `Table ${tableId}`}
         </div>
         <div className="center-action">
-          {justSent && <div className="sent-msg">Commande envoyée en cuisine</div>}
-          {!justSent && ready && (
+          {orderReady && (
+            <div className="table-ready-alert" role="status" aria-live="polite">
+              <strong>Commande prête !</strong>
+              <span>Vos plats sont prêts. Le serveur va venir vous les apporter.</span>
+            </div>
+          )}
+          {!orderReady && justSent && <div className="sent-msg">Commande envoyée en cuisine</div>}
+          {!orderReady && !justSent && ready && (
             <button className="send" onClick={send}>Envoyer la commande en cuisine</button>
           )}
-          {!justSent && !ready && roundOpen && (
+          {!orderReady && !justSent && !ready && roundOpen && (
             <p className="muted">{validated} / {clients} client(s) ont validé{linked ? ' sur les deux tables' : ''}</p>
           )}
-          {!justSent && !roundOpen && paid > 0 && (
+          {!orderReady && !justSent && !roundOpen && paid > 0 && (
             <p className={paid === clients ? 'sent-msg' : 'muted'}>
               {paid === clients ? 'Addition réglée, merci !' : `Addition : ${paid} / ${clients} ont payé`}
             </p>
           )}
-          {!justSent && !roundOpen && paid === 0 && <p className="muted">Bienvenue, touchez votre zone pour commander</p>}
+          {!orderReady && !justSent && !roundOpen && paid === 0 && <p className="muted">Bienvenue, touchez votre zone pour commander</p>}
         </div>
         <div className="center-logo">
           COMCLICK
