@@ -51,6 +51,11 @@ export default function Table() {
 
   const roundOpen = table.items.some((i) => i.status === 'choisi')
   const ready = canSend(table)
+  // Affiche l'alerte seulement quand tous les plats de la commande sont prêts.
+  // Une nouvelle commande en cours masque l'alerte précédente.
+  const orderReady = table.items.length > 0
+    && table.items.every((item) => item.status === 'pret' || item.status === 'servi')
+    && table.items.some((item) => item.status === 'pret')
   const validated = table.clients.filter((c) => c.validated).length
 
   // Un QR par place : il contient le numéro de place, donc le téléphone
@@ -77,14 +82,20 @@ export default function Table() {
           Table {tableId}
         </div>
         <div className="center-action">
-          {justSent && <div className="sent-msg">Commande envoyée en cuisine</div>}
-          {!justSent && ready && (
+          {orderReady && (
+            <div className="table-ready-alert" role="status" aria-live="polite">
+              <strong>Commande prête !</strong>
+              <span>Vos plats sont prêts. Le serveur va venir vous les apporter.</span>
+            </div>
+          )}
+          {!orderReady && justSent && <div className="sent-msg">Commande envoyée en cuisine</div>}
+          {!orderReady && !justSent && ready && (
             <button className="send" onClick={send}>Envoyer la commande en cuisine</button>
           )}
-          {!justSent && !ready && roundOpen && (
+          {!orderReady && !justSent && !ready && roundOpen && (
             <p className="muted">{validated} / {table.clients.length} client(s) ont validé</p>
           )}
-          {!justSent && !roundOpen && <p className="muted">Bienvenue, touchez votre zone pour commander</p>}
+          {!orderReady && !justSent && !roundOpen && <p className="muted">Bienvenue, touchez votre zone pour commander</p>}
         </div>
         <div className="center-logo">
           COMCLICK
