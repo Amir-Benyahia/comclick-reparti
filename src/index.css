@@ -600,3 +600,9 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
   .tabletop .table-order-medallion .table-medallion-caption { font-size: .62rem; }
   .tabletop .table-order-medallion .table-medallion-ornament { display: none; }
 }
+
+/* Nombre de zones visibles selon la réservation (1 à 4 personnes par table). */
+.tabletop .row.single-seat { grid-template-columns: minmax(0, 1fr); }
+.tabletop .table-seat-slot { min-width: 0; min-height: 0; display: flex; }
+.tabletop .table-seat-slot > .zone { flex: 1; min-width: 0; }
+.tabletop.seats-1 { grid-template-rows: minmax(0, 1fr) auto; }

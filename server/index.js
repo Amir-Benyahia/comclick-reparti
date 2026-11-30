@@ -12,7 +12,7 @@ const PORT = 3001
 const SEATS = 4
 
 // ---------- L'état ----------
-// Une table : { id, open, clients, items, linked, announced }
+// Une table : { id, open, clients, items, linked, announced, seatLimit }
 //   linked    : la table couplée avec elle pour un groupe de 5 à 8, ou null
 //   announced : les régimes donnés à la réservation (privé, pour la cuisine)
 // Un client : { seat, validated, clientId (téléphone lié ou null), diets, allergies, editing, paid }
@@ -21,8 +21,8 @@ const SEATS = 4
 //   request : la demande de modification { mods, status, deadline }
 //             status : en_attente, acceptee, refusee, expiree
 const tables = {}
-function emptyTable(id, open = false) {
-  return { id, open, clients: [], items: [], linked: null, announced: [], assistance: null }
+function emptyTable(id, open = false, seatLimit = SEATS) {
+  return { id, open, seatLimit, clients: [], items: [], linked: null, announced: [] }
 }
 for (let id = 1; id <= 6; id++) tables[id] = emptyTable(id)
 resas.seed()
@@ -235,8 +235,9 @@ io.on('connection', (socket) => {
       { name: resa.name, diets: resa.diets, allergies: '' },
       ...resa.guestList,
     ].filter((g) => g.diets.length > 0 || g.allergies)
-    for (const tid of ids) {
-      tables[tid] = emptyTable(tid, true)
+    for (const [index, tid] of ids.entries()) {
+      const seats = Math.min(SEATS, Math.max(1, resa.guests - index * SEATS))
+      tables[tid] = emptyTable(tid, true, seats)
       tables[tid].announced = announced
     }
     if (ids.length === 2) {
@@ -338,7 +339,7 @@ io.on('connection', (socket) => {
   // ----- Table : la commande se fait dans la zone de chaque client -----
   socket.on(MSG.SEAT_OPEN, ({ tableId, seat }) => {
     const table = tables[tableId]
-    if (!table?.open || !(seat >= 1 && seat <= SEATS)) return
+    if (!table?.open || !(seat >= 1 && seat <= table.seatLimit)) return
     openSeat(table, seat)
     sendTable(tableId)
   })
@@ -398,7 +399,7 @@ io.on('connection', (socket) => {
     const already = table.clients.find((c) => c.clientId === clientId)
     if (already) return reply({ seat: already.seat, diets: already.diets, allergies: already.allergies })
 
-    if (!(seat >= 1 && seat <= SEATS)) return reply({ error: 'Place inconnue.' })
+    if (!(seat >= 1 && seat <= table.seatLimit)) return reply({ error: 'Place inconnue.' })
     const client = openSeat(table, seat)
     if (client.clientId) return reply({ error: 'Un autre téléphone est déjà lié à cette place.' })
     client.clientId = clientId

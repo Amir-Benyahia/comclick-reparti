@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import { socket } from '../../socket.js'
 import { MSG } from '../../../shared/messages.js'
-import { DIETS } from '../../../shared/menu.js'
 import { MAX_GUESTS, OCCASIONS, PLACEMENTS, nextDays, formatDay, tablesNeeded } from '../../../shared/booking.js'
 
 export default function Booking({ account, onSeeMine }) {
@@ -19,8 +18,6 @@ export default function Booking({ account, onSeeMine }) {
     phone: account?.phone ?? '',
     occasion: 'Aucune',
     placement: 'Intérieur',
-    diets: [],
-    note: '',
   })
   const [error, setError] = useState(null)
   const [done, setDone] = useState(null)
@@ -42,7 +39,6 @@ export default function Booking({ account, onSeeMine }) {
   }, [date, guests])
 
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }))
-  const toggleDiet = (d) => set('diets', form.diets.includes(d) ? form.diets.filter((x) => x !== d) : [...form.diets, d])
   const allSlots = services ? Object.values(services).flatMap((s) => s.slots) : []
   const hasFull = allSlots.some((s) => !s.free && !s.past)
 
@@ -117,15 +113,6 @@ export default function Booking({ account, onSeeMine }) {
               ))}
             </div>
 
-            <h3>Vos régimes</h3>
-            <p className="muted small">Vos invités pourront donner les leurs avec un lien après confirmation.</p>
-            <div className="chips">
-              {DIETS.map((d) => (
-                <button key={d} className={'chip-btn' + (form.diets.includes(d) ? ' on' : '')} onClick={() => toggleDiet(d)}>{d}</button>
-              ))}
-            </div>
-
-            <label className="field">Une demande particulière<input value={form.note} placeholder="Facultatif" onChange={(e) => set('note', e.target.value)} /></label>
           </>
         )}
 
