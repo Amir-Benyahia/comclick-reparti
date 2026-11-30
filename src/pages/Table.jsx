@@ -94,9 +94,7 @@ export default function Table() {
             <div className="table-order-medallion" role="status" aria-live="polite">
               <span className="table-medallion-ornament" aria-hidden="true">❧</span>
               <span className="table-medallion-icon" aria-hidden="true">♨</span>
-              <strong>Votre commande<br />est en préparation</strong>
-              <span className="table-medallion-divider" aria-hidden="true">✦</span>
-              <span className="table-medallion-caption">Notre équipe prépare vos plats.<br />Merci de patienter.</span>
+              <strong>Votre commande<br />est en cuisine</strong>
             </div>
           ) : orderReady ? (
             <div className="table-order-medallion table-order-medallion-ready" role="status" aria-live="polite">
