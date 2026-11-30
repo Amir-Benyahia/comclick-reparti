@@ -488,3 +488,25 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
   .rx-header { padding-top: 32px; }
   .rx-notif { flex-direction: column; align-items: flex-start; }
 }
+
+/* Commande prête : information visible par la table et la réception. */
+.table-ready-alert {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 14px 18px;
+  border: 2px solid #6a8555;
+  border-radius: 12px;
+  background: #e8efdf;
+  color: #35562f;
+  text-align: center;
+}
+.table-ready-alert strong { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(1.05rem,2vw,1.7rem); }
+.table-ready-alert span { font-size: .83rem; line-height: 1.35; }
+.rx-ready-alerts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 20px; margin-bottom: 16px; border: 1px solid #84a271; background: #e8efdf; color: #35562f; border-radius: 12px; }
+.rx-ready-alerts > strong { font-family: Georgia, 'Times New Roman', serif; font-size: 1.2rem; }
+.rx-ready-list { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; }
+.rx-ready-table { border: 1px solid #afc49d; background: #fbfdf8; padding: 7px 10px; border-radius: 8px; font-size: .88rem; font-weight: 600; }
+.rx-ready-alerts .ghost { color: #35562f; border-color: #84a271; }
