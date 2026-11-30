@@ -294,6 +294,13 @@ export default function Reception() {
     setLinkMode(false)
   }
 
+  // Les bons terminés restent visibles tant que les plats n'ont pas été servis.
+  // ALL_STATE est actualisé par Socket.IO après chaque changement en cuisine.
+  const readyTables = tables.filter((t) => t.open
+    && (t.items?.length ?? 0) > 0
+    && t.items.every((item) => item.status === 'pret' || item.status === 'servi')
+    && t.items.some((item) => item.status === 'pret'))
+
   return (
     <main className="page rx-page">
       <ConnectionBadge connected={connected} />
@@ -336,6 +343,23 @@ export default function Reception() {
           </button>
         </div>
       </header>
+
+      {/* Commandes prêtes signalées en direct à l'équipe de salle. */}
+      {readyTables.length > 0 && (
+        <section className="rx-ready-alerts" role="status" aria-live="polite">
+          <strong>Commande prête pour le service</strong>
+          <div className="rx-ready-list">
+            {readyTables.map((t) => (
+              <span className="rx-ready-table" key={t.id}>
+                Table {t.id} · {(t.items ?? []).filter((item) => item.status === 'pret').length} plat(s) à servir
+              </span>
+            ))}
+          </div>
+          <button type="button" className="ghost mini" onClick={() => setTab('salle')}>
+            Voir les tables
+          </button>
+        </section>
+      )}
 
       {/* Bannière de notification en direct */}
       {liveNotif && (
