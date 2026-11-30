@@ -57,6 +57,10 @@ export default function Table() {
   const orderReady = table.items.length > 0
     && table.items.every((item) => item.status === 'pret' || item.status === 'servi')
     && table.items.some((item) => item.status === 'pret')
+  // Tant qu'un plat envoyé n'est pas prêt, on laisse le message d'attente.
+  const orderWaiting = table.items.some((item) =>
+    item.status === 'envoye' || item.status === 'preparation'
+  )
 
   // Un QR par place : il contient le numéro de place, donc le téléphone
   // se lie directement à la zone qui est devant le client.
@@ -82,25 +86,32 @@ export default function Table() {
           {linked ? <span className="linked">Tables {tableIds.join(' + ')} couplées</span> : `Table ${tableId}`}
         </div>
         <div className="center-action">
-          {orderReady && (
+          {roundOpen && !justSent && ready ? (
+            <button className="send" onClick={send}>Envoyer la commande en cuisine</button>
+          ) : roundOpen && !justSent ? (
+            <p className="muted">{validated} / {clients} client(s) ont validé{linked ? ' sur les deux tables' : ''}</p>
+          ) : orderWaiting ? (
+            <div className="table-waiting-alert" role="status" aria-live="polite">
+              <span className="table-waiting-spinner" aria-hidden="true" />
+              <div>
+                <strong>Commande en cours de préparation…</strong>
+                <span>Notre équipe prépare vos plats. Merci de patienter.</span>
+              </div>
+            </div>
+          ) : orderReady ? (
             <div className="table-ready-alert" role="status" aria-live="polite">
               <strong>Commande prête !</strong>
               <span>Vos plats sont prêts. Le serveur va venir vous les apporter.</span>
             </div>
-          )}
-          {!orderReady && justSent && <div className="sent-msg">Commande envoyée en cuisine</div>}
-          {!orderReady && !justSent && ready && (
-            <button className="send" onClick={send}>Envoyer la commande en cuisine</button>
-          )}
-          {!orderReady && !justSent && !ready && roundOpen && (
-            <p className="muted">{validated} / {clients} client(s) ont validé{linked ? ' sur les deux tables' : ''}</p>
-          )}
-          {!orderReady && !justSent && !roundOpen && paid > 0 && (
+          ) : justSent ? (
+            <div className="sent-msg">Commande envoyée en cuisine</div>
+          ) : paid > 0 ? (
             <p className={paid === clients ? 'sent-msg' : 'muted'}>
               {paid === clients ? 'Addition réglée, merci !' : `Addition : ${paid} / ${clients} ont payé`}
             </p>
+          ) : (
+            <p className="muted">Bienvenue, touchez votre zone pour commander</p>
           )}
-          {!orderReady && !justSent && !roundOpen && paid === 0 && <p className="muted">Bienvenue, touchez votre zone pour commander</p>}
         </div>
         <div className="center-logo">
           COMCLICK
