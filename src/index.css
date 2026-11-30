@@ -330,3 +330,20 @@ button:disabled { opacity: .48; }
 
 /* Statut partagé pour les plats en cours de préparation. */
 .status.preparation { background: #e6ead4; color: #566b36; border: 1px solid #c6d0aa; }
+
+/* Confirmation de fin de préparation sur la table tactile. */
+.table-ready-alert {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 14px 18px;
+  background: #e8efdf;
+  border: 2px solid #6a8555;
+  border-radius: 12px;
+  color: #35562f;
+  text-align: center;
+}
+.table-ready-alert strong { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(1.05rem, 2vw, 1.7rem); font-weight: 600; }
+.table-ready-alert span { font-size: .83rem; line-height: 1.35; }
