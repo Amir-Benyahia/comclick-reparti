@@ -57,7 +57,7 @@ export default function Table() {
   const orderReady = table.items.length > 0
     && table.items.every((item) => item.status === 'pret' || item.status === 'servi')
     && table.items.some((item) => item.status === 'pret')
-  // Les plats envoyés restent suivis sans afficher le grand panneau d'attente.
+  // Après l'envoi, la table montre le médaillon C jusqu'à la fin de la préparation.
   const orderWaiting = table.items.some((item) =>
     item.status === 'envoye' || item.status === 'preparation'
   )
@@ -91,11 +91,20 @@ export default function Table() {
           ) : roundOpen && !justSent ? (
             <p className="muted">{validated} / {clients} client(s) ont validé{linked ? ' sur les deux tables' : ''}</p>
           ) : orderWaiting ? (
-            <p className="sent-msg" role="status">Commande envoyée en cuisine</p>
+            <div className="table-order-medallion" role="status" aria-live="polite">
+              <span className="table-medallion-ornament" aria-hidden="true">❧</span>
+              <span className="table-medallion-icon" aria-hidden="true">♨</span>
+              <strong>Votre commande<br />est en préparation</strong>
+              <span className="table-medallion-divider" aria-hidden="true">✦</span>
+              <span className="table-medallion-caption">Notre équipe prépare vos plats.<br />Merci de patienter.</span>
+            </div>
           ) : orderReady ? (
-            <div className="table-ready-alert" role="status" aria-live="polite">
+            <div className="table-order-medallion table-order-medallion-ready" role="status" aria-live="polite">
+              <span className="table-medallion-ornament" aria-hidden="true">❧</span>
+              <span className="table-medallion-icon" aria-hidden="true">♨</span>
               <strong>Commande prête !</strong>
-              <span>Vos plats sont prêts. Le serveur va venir vous les apporter.</span>
+              <span className="table-medallion-divider" aria-hidden="true">✦</span>
+              <span className="table-medallion-caption">Le serveur va vous servir.</span>
             </div>
           ) : justSent ? (
             <div className="sent-msg">Commande envoyée en cuisine</div>
