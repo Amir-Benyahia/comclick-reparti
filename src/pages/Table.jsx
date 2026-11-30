@@ -122,6 +122,9 @@ export default function Table() {
           )}
         </div>
         <div className="center-logo">
+          <button disabled={!connected || !!table.assistance} onClick={() => socket.emit(MSG.ASSIST_REQUEST, { tableId })}>
+            {table.assistance ? "Serveur appelé" : "Appeler le serveur"}
+          </button>
           COMCLICK
           <ConnectionBadge connected={connected} />
         </div>
