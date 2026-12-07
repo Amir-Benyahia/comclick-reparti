@@ -1,11 +1,14 @@
 // Le téléphone du client : espace privé.
-// Il sert à deux choses : donner ses régimes et allergies à la cuisine,
-// et modifier un plat quand le client appuie sur Modifier dans sa zone de la table.
-import { useEffect, useState } from 'react'
+// Le client commande sur la table, dans sa zone. Chaque plat qu'il touche
+// s'affiche aussitôt ici, avec son prix, son état et le total.
+// Le téléphone sert aussi à donner ses régimes et allergies, à modifier un plat
+// (retirer un ingrédient, cuisson), puis à payer l'addition.
+// Si un plat choisi ne va pas avec le régime ou les allergies, le téléphone prévient.
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { socket, useJoin, useMessage } from '../socket.js'
 import { MSG } from '../../shared/messages.js'
-import { findDish, modsSummary, DIETS } from '../../shared/menu.js'
+import { findDish, modsSummary, dishWarnings, DIETS } from '../../shared/menu.js'
 import { isPending, billOf } from '../../shared/rules.js'
 import ConnectionBadge from '../components/ConnectionBadge.jsx'
 import ItemStatus from '../components/ItemStatus.jsx'
@@ -61,11 +64,27 @@ export default function Mobile() {
   const me = table?.clients.find((c) => c.seat === seat)
   const myItems = table?.items.filter((i) => i.seat === seat) ?? []
   const editingItem = me?.editing ? myItems.find((i) => i.id === me.editing) : null
+  const drafts = myItems.filter((i) => i.status === 'choisi')
+  const draftTotal = drafts.reduce((sum, i) => sum + findDish(i.dishId).price, 0)
+  // Les autres places de la table, pour voir ce que commande tout le groupe.
+  const others = (table?.clients ?? []).filter((c) => c.seat !== seat)
+    .map((c) => ({ seat: c.seat, items: table.items.filter((i) => i.seat === c.seat) }))
+    .filter((o) => o.items.length > 0)
+  // Les problèmes d'un plat pour ce client, en tenant compte des ingrédients déjà retirés.
+  const warningsOf = (it) => dishWarnings(findDish(it.dishId), diets, allergies, it.mods?.removed ?? [])
+  const added = useNewDish(myItems)
+  const addedWarnings = added ? warningsOf(added) : []
+  const edit = (itemId) => socket.emit(MSG.EDIT_START, { tableId, seat, itemId })
 
   return (
     <div className="page mobile">
       <ConnectionBadge connected={connected} />
-      <header className="mobile-brand-head"><a className="mobile-wordmark" href="/">COMCLICK<span>RESTAURANT</span></a><p className="eyebrow">VOTRE EXPÉRIENCE PRIVÉE</p><h1>À votre <em>table.</em></h1><p className="muted">Table {tableId}{seat ? ` · place ${seat}` : ''}</p></header>
+      <header className="mobile-brand-head">
+        <a className="mobile-wordmark" href="/">COMCLICK<span>RESTAURANT</span></a>
+        <p className="eyebrow">{seat ? `TABLE ${tableId} · PLACE ${seat}` : `TABLE ${tableId}`}</p>
+        <h1>Ma <em>commande.</em></h1>
+        <p className="muted">Choisissez vos plats dans votre zone sur la table, ils s'affichent ici en direct.</p>
+      </header>
 
       {table && !table.open && <p className="muted">La table n'est pas encore ouverte.</p>}
       {error && <p className="error">{error}</p>}
@@ -76,11 +95,97 @@ export default function Mobile() {
           item={editingItem}
           onSend={(mods) => socket.emit(MSG.EDIT_REQUEST, { tableId, clientId, itemId: editingItem.id, mods })}
           onCancel={() => socket.emit(MSG.EDIT_CANCEL, { tableId, seat })}
+          toRemove={warningsOf(editingItem).flatMap((w) => w.aRetirer)}
         />
       )}
 
       {seat && !editingItem && (
         <>
+          {added && addedWarnings.length === 0 && (
+            <div className="phone-toast">{findDish(added.dishId).name} ajouté depuis la table</div>
+          )}
+          {added && addedWarnings.length > 0 && (
+            <div className="phone-toast alert" role="alert">
+              <strong>Attention</strong> {findDish(added.dishId).name} contient {addedWarnings.map((w) => w.tag).join(', ')}
+            </div>
+          )}
+
+          <section className="card live-order">
+            <div className="live-head">
+              <h2>Mes plats</h2>
+              <span className="live-dot">En direct</span>
+            </div>
+            {myItems.length === 0 && <p className="muted">Touchez un plat dans votre zone sur la table, il apparaîtra ici.</p>}
+            <ul className="list">
+              {myItems.map((it) => {
+                const warnings = warningsOf(it)
+                const editable = it.status === 'choisi' && !isPending(it)
+                return (
+                  <li key={it.id} className={'col appear' + (warnings.length > 0 ? ' has-warning' : '')}>
+                    <div className="item-line">
+                      <span className="phone-item-name">{findDish(it.dishId).name}</span>
+                      {it.status === 'choisi'
+                        ? <span className="muted">{findDish(it.dishId).price} €</span>
+                        : <ItemStatus status={it.status} />}
+                    </div>
+                    <RequestStatus item={it} />
+                    {warnings.map((w) => (
+                      <p key={w.tag} className="diet-warning">
+                        ⚠ Contient {w.tag}, pas compatible avec {w.raison === 'allergie' ? 'votre allergie' : w.raison.replace('allergie', 'votre allergie')}.
+                        {w.aRetirer.length > 0
+                          ? ` Vous pouvez retirer : ${w.aRetirer.join(', ').toLowerCase()}.`
+                          : " Ça ne peut pas être retiré, choisissez un autre plat."}
+                      </p>
+                    ))}
+                    {editable && (
+                      <div className="phone-item-actions">
+                        <button className="mini ghost" onClick={() => edit(it.id)}>Modifier</button>
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+            {drafts.length > 0 && (
+              <>
+                <div className="item-line phone-total"><span>Total</span><strong>{draftTotal} €</strong></div>
+                <p className={me?.validated ? 'ok-text' : 'muted small'}>
+                  {me?.validated ? 'Commande validée sur la table ✓' : 'Pensez à valider votre commande sur la table.'}
+                </p>
+              </>
+            )}
+            {myItems.some((i) => i.status === 'choisi' && !isPending(i)) && (
+              <p className="hint">Appuyez sur Modifier pour retirer un ingrédient ou choisir la cuisson. La cuisine valide en une minute.</p>
+            )}
+          </section>
+
+          {others.length > 0 && (
+            <section className="card">
+              <h2>À la table</h2>
+              {others.map((o) => (
+                <div key={o.seat} className="table-seat-group">
+                  <h3>Place {o.seat}</h3>
+                  <ul className="list">
+                    {o.items.map((it) => (
+                      <li key={it.id} className="appear">
+                        <span>{findDish(it.dishId).name}</span>
+                        {it.status === 'choisi' ? <span className="muted small">choisi</span> : <ItemStatus status={it.status} />}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          )}
+
+          {myItems.some((i) => i.status !== 'choisi') && (
+            <Bill table={table} seat={seat} me={me} onPay={(scope) => socket.emit(MSG.PAY, { tableId, clientId, scope })} />
+          )}
+
+          {me?.paid && (
+            <Review onSend={(stars, comment) => socket.emit(MSG.REVIEW_ADD, { tableId, clientId, stars, comment })} />
+          )}
+
           <section className="card">
             <h2>Mon régime</h2>
             <p className="muted small">Seule la cuisine le voit, il n'est pas affiché sur la table.</p>
@@ -103,55 +208,32 @@ export default function Mobile() {
               ? <p className="ok-text">Transmis à la cuisine ✓</p>
               : <button className="wide" disabled={dietSaved} onClick={saveDiet}>Envoyer à la cuisine</button>}
           </section>
-
-          {myItems.some((i) => i.status !== 'choisi') && (
-            <Bill table={table} seat={seat} me={me} onPay={(scope) => socket.emit(MSG.PAY, { tableId, clientId, scope })} />
-          )}
-
-          {me?.paid && (
-            <Review onSend={(stars, comment) => socket.emit(MSG.REVIEW_ADD, { tableId, clientId, stars, comment })} />
-          )}
-
-          <section className="card">
-            <h2>Mes plats</h2>
-            {myItems.length === 0 && <p className="muted">Choisissez vos plats dans votre zone sur la table.</p>}
-            <ul className="list">
-              {myItems.map((it) => (
-                <li key={it.id} className="col">
-                  <div className="item-line">
-                    <span>{findDish(it.dishId).name}</span>
-                    <ItemStatus status={it.status} />
-                  </div>
-                  <RequestStatus item={it} />
-                  {it.request?.status === 'alternative' && (
-                    <div className="phone-proposal" role="status">
-                      <strong>Le chef propose : {findDish(it.request.proposalDishId)?.name ?? 'Un autre plat'}</strong>
-                      <p>
-                        {findDish(it.request.proposalDishId)?.price ?? '—'} € au lieu de {findDish(it.dishId)?.price ?? '—'} €.
-                        Acceptez-vous de remplacer votre plat ?
-                      </p>
-                      <p className="muted small">En cas d'allergie, vérifiez les ingrédients avec le personnel avant d'accepter.</p>
-                      <div className="phone-proposal-actions">
-                        <button disabled={!connected} onClick={() => socket.emit(MSG.EDIT_PROPOSAL_ANSWER, { tableId, clientId, itemId: it.id, accepted: true })}>Accepter</button>
-                        <button className="ghost" disabled={!connected} onClick={() => socket.emit(MSG.EDIT_PROPOSAL_ANSWER, { tableId, clientId, itemId: it.id, accepted: false })}>Refuser</button>
-                      </div>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {myItems.some((i) => i.status === 'choisi' && !isPending(i)) && (
-              <p className="hint">Pour changer la cuisson ou retirer un ingrédient, appuyez sur Modifier à côté du plat sur la table.</p>
-            )}
-          </section>
         </>
       )}
     </div>
   )
 }
 
+// Repère le dernier plat ajouté sur la table pour l'annoncer quelques secondes.
+function useNewDish(items) {
+  const known = useRef(null)
+  const [fresh, setFresh] = useState(null)
+  useEffect(() => {
+    const ids = items.map((i) => i.id)
+    if (known.current) {
+      const item = items.find((i) => !known.current.includes(i.id))
+      if (item) {
+        setFresh(item)
+        setTimeout(() => setFresh((f) => (f?.id === item.id ? null : f)), 4000)
+      }
+    }
+    known.current = ids
+  }, [items])
+  return fresh
+}
+
 // L'écran de modification d'un plat.
-function DishEditor({ item, onSend, onCancel }) {
+function DishEditor({ item, onSend, onCancel, toRemove = [] }) {
   const dish = findDish(item.dishId)
   const start = item.mods ?? { cuisson: null, removed: [], note: '' }
   const [cuisson, setCuisson] = useState(start.cuisson)
@@ -167,7 +249,7 @@ function DishEditor({ item, onSend, onCancel }) {
 
   return (
     <section className="card editor">
-      <p className="muted small">Modifier le plat</p>
+      <p className="eyebrow">MODIFIER LE PLAT</p>
       <h2 className="editor-title">{dish.name}</h2>
 
       {dish.cuissons && (
@@ -183,14 +265,23 @@ function DishEditor({ item, onSend, onCancel }) {
         </>
       )}
 
-      <h3>Retirer un ingrédient</h3>
-      <div className="chips">
-        {dish.ingredients.map((ing) => (
-          <button key={ing} className={'chip-btn' + (removed.includes(ing) ? ' removed' : '')} onClick={() => toggle(ing)}>
-            {removed.includes(ing) ? 'Sans ' + ing.toLowerCase() : ing}
-          </button>
-        ))}
-      </div>
+      {dish.ingredients.length > 0 && (
+        <>
+          <h3>Retirer un ingrédient</h3>
+          {toRemove.length > 0 && <p className="diet-warning">⚠ Pour votre régime ou vos allergies, retirez ce qui est marqué.</p>}
+          <div className="chips">
+            {dish.ingredients.map((ing) => (
+              <button
+                key={ing}
+                className={'chip-btn' + (removed.includes(ing) ? ' removed' : toRemove.includes(ing) ? ' to-remove' : '')}
+                onClick={() => toggle(ing)}
+              >
+                {removed.includes(ing) ? 'Sans ' + ing.toLowerCase() : (toRemove.includes(ing) ? '⚠ ' : '') + ing}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       <label className="field">
         Une précision pour le chef

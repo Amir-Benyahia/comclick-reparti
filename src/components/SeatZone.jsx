@@ -34,7 +34,7 @@ export default function SeatZone({ seat, client, items, flipped, roundOpen, canV
           ? <span className="chip">{client.paid ? 'Payé ✓' : 'Téléphone lié'}</span>
           : (
             <div className="link-phone">
-              <span>Scannez pour vos régimes<br />et modifier un plat</span>
+              <span>Scannez pour suivre<br />votre commande sur le tel</span>
               <div className="qr"><QRCodeSVG value={qrUrl} size={58} /></div>
             </div>
           )}

@@ -670,3 +670,40 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
 .kitchen-menu-alternatives > button { text-align:left; background:#f2e7d8; color:#5f3b2c; border:1px solid #d6b69a; border-radius:7px; padding:11px 12px; min-height:44px; font-size:.88rem; font-weight:600; }
 .kitchen-menu-alternatives > button:hover:not(:disabled) { background:#e9d8c3; }
 .kitchen-menu-alternatives > span { color:#795b47; font-size:.82rem; }
+
+/* Nombre de zones visibles selon la réservation (1 à 4 personnes par table). */
+.tabletop .row.single-seat { grid-template-columns: minmax(0, 1fr); }
+.tabletop .table-seat-slot { min-width: 0; min-height: 0; display: flex; }
+.tabletop .table-seat-slot > .zone { flex: 1; min-width: 0; }
+.tabletop.seats-1 { grid-template-rows: minmax(0, 1fr) auto; }
+
+/* ---------- Table : finitions dans la même DA ---------- */
+.tabletop .zone-title { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; font-size: 1.25rem; }
+.tabletop .zone-sub { font-size: .68rem; letter-spacing: .18em; font-weight: 600; color: #a35f42; }
+.tabletop .center-logo { letter-spacing: .3em; }
+.tabletop .zone-list li { font-family: Georgia, 'Times New Roman', serif; font-size: .95rem; }
+.tabletop .zone-list li .status, .tabletop .zone-list li .req { font-family: 'Helvetica Neue', Arial, sans-serif; }
+.mobile .chip-btn:not(:disabled):hover { background: #f3e9d9; }
+.mobile .chip-btn.on:not(:disabled):hover { background: #57734b; }
+.mobile .chip-btn.removed:not(:disabled):hover { background: #f2dcd4; }
+.mobile > .editor { margin-top: 44px; }
+
+/* ---------- Téléphone à table : la commande en direct ---------- */
+.live-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.live-head h2 { margin: 0; }
+.live-dot { display: inline-flex; align-items: center; gap: 6px; font-size: .72rem; font-weight: 600;
+  letter-spacing: .12em; text-transform: uppercase; color: #57734b; }
+.live-dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #57734b; animation: live 1.6s ease-in-out infinite; }
+@keyframes live { 50% { opacity: .3; } }
+.phone-item-name { font-family: Georgia, 'Times New Roman', serif; font-size: 1.05rem; }
+.phone-total { padding: 14px 0 4px; font-size: 1.05rem; }
+.table-seat-group h3 { margin-top: 12px; }
+.phone-toast { position: fixed; left: 50%; transform: translateX(-50%); top: 18px; z-index: 20;
+  background: #452c20; color: #fffaf3; padding: 10px 16px; border-radius: 999px; font-size: .85rem;
+  white-space: nowrap; animation: appear .25s ease-out; }
+.diet-warning { margin: 6px 0 0; padding: 8px 10px; border-radius: 7px; background: #f7e5df;
+  border-left: 3px solid #a74336; color: #8c3a2f; font-size: .82rem; line-height: 1.35; }
+.mobile .list li.has-warning { border-left: 3px solid #a74336; padding-left: 10px; }
+.phone-toast.alert { background: #a74336; white-space: normal; text-align: center; width: min(360px, calc(100% - 32px)); border-radius: 12px; }
+.mobile .chip-btn.to-remove { border-color: #a74336; color: #8c3a2f; }
+.phone-item-actions { display: flex; gap: 8px; margin-top: 8px; }
