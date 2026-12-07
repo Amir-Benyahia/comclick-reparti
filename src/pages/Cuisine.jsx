@@ -14,6 +14,31 @@ const STATIONS = [
   { slug: 'desserts', name: 'Desserts' },
 ]
 
+// Regroupe seulement les préparations identiques : un commentaire, une allergie ou
+// un statut différent donne une ligne séparée pour ne rien perdre d'important.
+function groupItems(table) {
+  const groups = new Map()
+  for (const item of table.items) {
+    const client = (table.clients ?? []).find((c) => c.seat === item.seat)
+    const request = item.request
+    const special = ['en_attente', 'alternative'].includes(request?.status)
+    const key = special
+      ? 'demande:' + item.id
+      : JSON.stringify([
+          item.dishId, item.status, modsSummary(item.mods),
+          (client?.allergies ?? '').trim().toLowerCase(),
+          [...(client?.diets ?? [])].sort().join('|'),
+        ])
+    if (!groups.has(key)) groups.set(key, { key, items: [], first: item, client })
+    groups.get(key).items.push(item)
+  }
+  return [...groups.values()].sort((a, b) => {
+    const aPending = a.first.request?.status === 'en_attente' ? 0 : 1
+    const bPending = b.first.request?.status === 'en_attente' ? 0 : 1
+    return aPending - bPending || a.first.seat - b.first.seat
+  })
+}
+
 export default function Cuisine() {
   const { station } = useParams()
   const current = STATIONS.find((s) => s.slug === station)
@@ -91,19 +116,26 @@ export default function Cuisine() {
               return allReady ? <p className="kitchen-station-sent">✓ {current.name} prêtes · Serveur {table.id <= 10 ? 1 : 2} averti</p> : null
             })()}
             <div className="kitchen-station-items">
-              {[...table.items].sort((a, b) => a.seat - b.seat).map((item) => {
+              {groupItems(table).map((group) => {
+                const item = group.first
                 const dish = findDish(item.dishId)
-                const client = (table.clients ?? []).find((c) => c.seat === item.seat)
+                const client = group.client
                 const request = item.request
                 const pending = request?.status === 'en_attente'
                 const note = request?.mods?.note?.trim()
                 const acceptedMods = modsSummary(item.mods)
                 const requestedMods = pending ? modsSummary(request.mods) : ''
+                const seats = [...new Set(group.items.map((it) => it.seat))].sort((a, b) => a - b)
+                const count = group.items.length
+                const runGroup = (event) => {
+                  for (const it of group.items) socket.emit(event, { tableId: table.id, itemId: it.id })
+                }
                 return (
-                  <div className="kitchen-station-item" key={item.id}>
-                    <div className="kitchen-station-place">P{item.seat}</div>
+                  <div className="kitchen-station-item" key={group.key}>
+                    <div className="kitchen-station-place">{count > 1 ? `×${count}` : `P${item.seat}`}</div>
                     <div className="kitchen-station-info">
                       <strong>{dish?.name ?? 'Plat inconnu'}</strong>
+                      {count > 1 && <p className="kitchen-station-seats">Places : {seats.map((seat) => `P${seat}`).join(', ')}{seats.length < count ? ` · ${count} portions` : ''}</p>}
                       {acceptedMods && <p className="kitchen-station-mod">Modification : {acceptedMods}</p>}
                       {pending && <p className="kitchen-station-mod">Demande : {requestedMods}</p>}
                       {pending && request.deadline && <Countdown deadline={request.deadline} label="Répondre avant" />}
@@ -134,9 +166,9 @@ export default function Cuisine() {
                       ) : pending ? (
                         <span className="kitchen-station-pending">Validation en cours</span>
                       ) : item.status === 'envoye' ? (
-                        <button disabled={!connected} onClick={() => startItem(table.id, item.id)}>Préparer</button>
+                        <button disabled={!connected} onClick={() => runGroup(MSG.TICKET_START)}>{count > 1 ? `Préparer ×${count}` : 'Préparer'}</button>
                       ) : item.status === 'preparation' ? (
-                        <button disabled={!connected} onClick={() => readyItem(table.id, item.id)}>✓ Prêt</button>
+                        <button disabled={!connected} onClick={() => runGroup(MSG.TICKET_READY)}>{count > 1 ? `✓ ${count} prêts` : '✓ Prêt'}</button>
                       ) : <ItemStatus status={item.status} />}
                     </div>
                   </div>
