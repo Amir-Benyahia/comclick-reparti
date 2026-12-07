@@ -449,7 +449,7 @@ io.on('connection', (socket) => {
 
     if (needsAnswer) {
       setTimeout(() => {
-        if (isPending(item)) {
+        if (item.request?.status === 'en_attente') {
           item.request.status = 'expiree'
           sendTable(tableId)
         }
@@ -480,6 +480,35 @@ io.on('connection', (socket) => {
     if (!item || !isPending(item)) return
     item.request.status = accepted ? 'acceptee' : 'refusee'
     if (accepted) item.mods = item.request.mods
+    sendTable(tableId)
+  })
+
+  // Si le chef ne peut pas satisfaire le commentaire, il propose une autre solution.
+  socket.on(MSG.EDIT_PROPOSE, ({ tableId, itemId, proposal }) => {
+    const table = tables[tableId]
+    const item = table?.items.find((i) => i.id === itemId)
+    const text = typeof proposal === 'string' ? proposal.trim().slice(0, 120) : ''
+    if (!table?.open || item?.status !== 'choisi' || item.request?.status !== 'en_attente' || !text) return
+    item.request.status = 'alternative'
+    item.request.proposal = text
+    item.request.deadline = null
+    sendTable(tableId)
+  })
+
+  // Le client choisit lui-même : aucun remplacement n'est appliqué sans son accord.
+  socket.on(MSG.EDIT_PROPOSAL_ANSWER, ({ tableId, clientId, itemId, accepted }) => {
+    const table = tables[tableId]
+    const client = table?.clients.find((c) => c.clientId === clientId)
+    const item = table?.items.find((i) => i.id === itemId)
+    if (!table?.open || !client || !item || item.seat !== client.seat || item.status !== 'choisi'
+      || item.request?.status !== 'alternative') return
+    if (accepted === true) {
+      const proposed = item.request.mods ?? {}
+      item.mods = { ...proposed, note: item.request.proposal }
+      item.request.status = 'acceptee'
+    } else {
+      item.request.status = 'refusee'
+    }
     sendTable(tableId)
   })
 
