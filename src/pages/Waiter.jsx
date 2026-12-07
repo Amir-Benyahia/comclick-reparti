@@ -8,6 +8,7 @@ import ItemStatus from '../components/ItemStatus.jsx'
 import './waiter.css'
 
 const COURSES = ['Entrées', 'Plats', 'Desserts']
+const courseLabel = category => category === 'Entrées' ? 'Entrées prêtes' : `${category} prêts`
 const belongsToWaiter = (tableId, waiterId) => waiterId === 1 ? tableId >= 1 && tableId <= 10 : tableId >= 11 && tableId <= 20
 const courseItems = (table, category) => (table?.items ?? []).filter(i => findDish(i.dishId)?.category === category && i.status !== 'choisi')
 const courseFinished = (table, category) => {
@@ -42,7 +43,7 @@ export default function Waiter() {
         for (const category of COURSES) {
           if (courseFinished(t, category) && !courseFinished(before, category)
             && courseItems(t, category).some(i => i.status === 'pret')) {
-            messages.push(`Table ${t.id} : ${category} prêtes à servir`)
+            messages.push(`Table ${t.id} : ${courseLabel(category)} à servir`)
           }
         }
       }
@@ -82,7 +83,7 @@ export default function Waiter() {
     {tab==='service' && <>
       {readyCourses.length > 0 && <section className="waiter-courses-ready" aria-live="polite">
         <strong>À servir</strong>
-        {readyCourses.map(c => <span key={`${c.tableId}-${c.category}`}>Table {c.tableId} · {c.category} prêtes</span>)}
+        {readyCourses.map(c => <span key={`${c.tableId}-${c.category}`}>Table {c.tableId} · {courseLabel(c.category)}</span>)}
       </section>}
       <h2>Appels clients</h2>{!calls.length && <p>Aucune demande en attente.</p>}{calls.map(t=><div className="waiter-call" key={t.id}><strong>Table {t.id} · Assistance demandée</strong><span>{new Date(t.assistance.at).toLocaleTimeString('fr-FR')}</span><button disabled={!connected} onClick={()=>act(MSG.ASSIST_RESOLVE,{tableId:t.id})}>Assistance effectuée</button></div>)}
       <h2>Plan de salle et commandes</h2><div className="waiter-grid">{assignedTables.map(t=>{const items=t.items.filter(i=>i.status!=='choisi'); const pending=items.filter(i=>i.status==='pret'); return <article className="waiter-card" key={t.id}><header><h3>Table {t.id}</h3><span>{t.open?'Occupée / ouverte':'Libre'}</span></header>{t.linked && <p>Couplée à la table {t.linked}</p>}{t.open && <><p>{t.clients.length} place(s) active(s) · {pending.length} plat(s) prêt(s)</p>{!items.length && <p>En attente de commande</p>}{items.map(i=><div className="waiter-dish" key={i.id}><div><strong>{findDish(i.dishId)?.name}</strong><small>Place {i.seat} {modsSummary(i.mods)}</small><ItemStatus status={i.status}/></div>{i.status==='pret' && <button disabled={!connected} onClick={()=>act(MSG.DISH_SERVED,{tableId:t.id,itemId:i.id})}>Servi</button>}</div>)}{items.length>0 && items.every(i=>i.status==='servi') && <p className="waiter-success">Tous les plats envoyés sont servis.</p>}</>}</article>})}</div></>}
