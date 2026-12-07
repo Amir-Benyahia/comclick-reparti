@@ -640,3 +640,26 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
   .kitchen-station-decision > span { text-align:left; }
   .kitchen-station-header { align-items:flex-start; }
 }
+
+/* Proposition du chef et confirmation client. */
+.kitchen-station-decision input {
+  flex: 1 1 100%;
+  min-width: 190px;
+  padding: 11px 12px;
+  border: 1px solid #d5bba0;
+  border-radius: 7px;
+  background: #fffdf9;
+  color: #4b352a;
+  font: inherit;
+}
+.kitchen-station-info .countdown { margin-top: 9px; max-width: 260px; }
+.kitchen-station-info .countdown-text { color: #946138; }
+.kitchen-station-info .countdown-bar { background: #f0dfc8; }
+.kitchen-station-info .countdown-bar div { background: #b26e44; }
+.kitchen-station-sent { margin: 0; padding: 9px 20px; color: #3e6739; background: #e6efdf; font-size: .85rem; font-weight: 700; }
+.phone-proposal { margin-top: 10px; padding: 14px; border: 1px solid #aebd99; border-radius: 9px; background: #e9f0e2; color: #3e5930; }
+.phone-proposal strong { display: block; font-size: .94rem; }
+.phone-proposal p { margin: 8px 0; }
+.phone-proposal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.phone-proposal-actions button { min-height: 42px; background: #647d4e; color: #fff; }
+.phone-proposal-actions button.ghost { border: 1px solid #748867; background: transparent; color: #385832; }
