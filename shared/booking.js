@@ -1,6 +1,6 @@
 // Les règles de réservation, communes au serveur, à l'appli téléphone et à la réception.
 
-export const TABLES = 6 // tables de 4 places dans la salle
+export const TABLES = 20 // vingt tables pour les deux serveurs
 export const SEATS_PER_TABLE = 4
 export const MAX_GUESTS = 8 // au-delà, on demande d'appeler le restaurant
 export const DAYS_AHEAD = 21 // on réserve sur 3 semaines
@@ -11,17 +11,15 @@ export const SERVICES = {
   soir: { label: 'Dîner', slots: ['19:00', '19:30', '20:00', '20:30', '21:00'] },
 }
 
-// Emplacements du restaurant selon le scénario : Intérieur (tables 1 à 4) et Extérieur (tables 5 à 6).
+// Répartition de démonstration des zones : les six tables d'origine restent inchangées.
 export const ZONES = ['Intérieur', 'Extérieur']
 
-export const TABLE_ZONES = {
-  1: 'Intérieur',
-  2: 'Intérieur',
-  3: 'Intérieur',
-  4: 'Intérieur',
-  5: 'Extérieur',
-  6: 'Extérieur',
-}
+export const TABLE_ZONES = Object.fromEntries(
+  Array.from({ length: TABLES }, (_, i) => {
+    const id = i + 1
+    return [id, (id <= 4 || (id >= 7 && id <= 12)) ? 'Intérieur' : 'Extérieur']
+  })
+)
 
 export const PLACEMENTS = ['Intérieur', 'Extérieur', 'Pas de préférence']
 
