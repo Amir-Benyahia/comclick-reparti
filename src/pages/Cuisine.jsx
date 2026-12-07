@@ -6,6 +6,7 @@ import { MSG } from '../../shared/messages.js'
 import { findDish, modsSummary } from '../../shared/menu.js'
 import ConnectionBadge from '../components/ConnectionBadge.jsx'
 import ItemStatus from '../components/ItemStatus.jsx'
+import Countdown from '../components/Countdown.jsx'
 
 const STATIONS = [
   { slug: 'entrees', name: 'Entrées' },
@@ -18,6 +19,7 @@ export default function Cuisine() {
   const current = STATIONS.find((s) => s.slug === station)
   const connected = useJoin('cuisine')
   const [tables, setTables] = useState([])
+  const [proposals, setProposals] = useState({})
   useMessage(MSG.ALL_STATE, setTables)
 
   // /cuisine sert à choisir son poste ; chaque tablette conserve ensuite son adresse.
@@ -46,7 +48,7 @@ export default function Cuisine() {
       const dish = findDish(item.dishId)
       return dish?.category === current.name
         && (['envoye', 'preparation', 'pret'].includes(item.status)
-          || (item.status === 'choisi' && item.request?.status === 'en_attente'))
+          || (item.status === 'choisi' && ['en_attente', 'alternative'].includes(item.request?.status)))
     }),
   })).filter((table) => table.open && table.items.length > 0)
 
@@ -58,6 +60,12 @@ export default function Cuisine() {
   }
   function answerRequest(tableId, itemId, accepted) {
     socket.emit(MSG.EDIT_ANSWER, { tableId, itemId, accepted })
+  }
+  function proposeAlternative(tableId, itemId) {
+    const proposal = (proposals[itemId] ?? '').trim()
+    if (!proposal) return
+    socket.emit(MSG.EDIT_PROPOSE, { tableId, itemId, proposal })
+    setProposals((prev) => ({ ...prev, [itemId]: '' }))
   }
 
   return (
@@ -79,6 +87,13 @@ export default function Cuisine() {
         {tickets.map((table) => (
           <section className="kitchen-station-ticket" key={table.id}>
             <h2>Table {table.id}</h2>
+            {(() => {
+              const categoryItems = (tables.find((t) => t.id === table.id)?.items ?? [])
+                .filter((item) => findDish(item.dishId)?.category === current.name && item.status !== 'choisi')
+              const allReady = categoryItems.length > 0 && categoryItems.every((item) => ['pret', 'servi'].includes(item.status))
+                && categoryItems.some((item) => item.status === 'pret')
+              return allReady ? <p className="kitchen-station-sent">✓ {current.name} prêtes · Serveur {table.id <= 10 ? 1 : 2} averti</p> : null
+            })()}
             <div className="kitchen-station-items">
               {[...table.items].sort((a, b) => a.seat - b.seat).map((item) => {
                 const dish = findDish(item.dishId)
@@ -95,6 +110,8 @@ export default function Cuisine() {
                       <strong>{dish?.name ?? 'Plat inconnu'}</strong>
                       {acceptedMods && <p className="kitchen-station-mod">Modification : {acceptedMods}</p>}
                       {pending && <p className="kitchen-station-mod">Demande : {requestedMods}</p>}
+                      {pending && request.deadline && <Countdown deadline={request.deadline} label="Répondre avant" />}
+                      {request?.status === 'alternative' && <p className="kitchen-station-mod">Alternative proposée : {request.proposal} · En attente du client</p>}
                       {!!client?.allergies && <p className="kitchen-station-allergy">⚠ Allergie : {client.allergies}</p>}
                       {!!client?.diets?.length && <p className="kitchen-station-diet">Régime : {client.diets.join(', ')}</p>}
                       {request?.status === 'refusee' && <p className="kitchen-station-rejected">Demande refusée</p>}
@@ -104,8 +121,18 @@ export default function Cuisine() {
                         <div className="kitchen-station-decision">
                           <span>Demande à confirmer</span>
                           <button disabled={!connected} onClick={() => answerRequest(table.id, item.id, true)}>Accepter</button>
+                          <input
+                            aria-label="Alternative à proposer"
+                            maxLength={120}
+                            placeholder="Autre proposition..."
+                            value={proposals[item.id] ?? ''}
+                            onChange={(e) => setProposals((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                          />
+                          <button disabled={!connected || !(proposals[item.id] ?? '').trim()} onClick={() => proposeAlternative(table.id, item.id)}>Proposer</button>
                           <button className="kitchen-refuse" disabled={!connected} onClick={() => answerRequest(table.id, item.id, false)}>Refuser</button>
                         </div>
+                      ) : request?.status === 'alternative' ? (
+                        <span className="kitchen-station-pending">Réponse du client attendue</span>
                       ) : pending ? (
                         <span className="kitchen-station-pending">Validation en cours</span>
                       ) : item.status === 'envoye' ? (
