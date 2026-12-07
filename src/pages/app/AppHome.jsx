@@ -35,7 +35,7 @@ function AccountSetup({ onCreated }) {
       <p className="eyebrow">ESPACE CLIENT</p>
       <h2>Créer mon compte</h2>
       <p className="muted small">
-        Identifiez-vous pour consulter les menus du jour, envoyer vos demandes de réservation et recevoir les réponses de la réception.
+        Identifiez-vous pour consulter les menus du jour, réserver directement un créneau disponible.
       </p>
       {error && <p className="error small">{error}</p>}
       <form onSubmit={submit}>
@@ -48,10 +48,10 @@ function AccountSetup({ onCreated }) {
           <input type="tel" value={phone} placeholder="06 12 34 56 78" onChange={(e) => setPhone(e.target.value)} />
         </label>
         <label className="field">
-          Email (facultatif)
+          Email (obligatoire)
           <input type="email" value={email} placeholder="camille@exemple.fr" onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <button type="submit" className="wide" disabled={!name.trim() || !phone.trim()}>
+        <button type="submit" className="wide" disabled={!name.trim() || !phone.trim() || !email.trim()}>
           Accéder au restaurant
         </button>
       </form>

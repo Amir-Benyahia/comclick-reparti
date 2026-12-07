@@ -2,7 +2,7 @@
 
 // Une demande de modification attend la réponse de la cuisine.
 export function isPending(item) {
-  return item.request?.status === 'en_attente'
+  return item.request?.status === 'en_attente' || item.request?.status === 'alternative'
 }
 
 // Un client peut valider s'il n'a aucune demande en attente.

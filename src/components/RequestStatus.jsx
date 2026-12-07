@@ -1,5 +1,5 @@
 // La ligne sous un plat qui dit où en est sa modification.
-import { modsSummary } from '../../shared/menu.js'
+import { findDish, modsSummary } from '../../shared/menu.js'
 import Countdown from './Countdown.jsx'
 
 export default function RequestStatus({ item }) {
@@ -7,10 +7,13 @@ export default function RequestStatus({ item }) {
   if (r?.status === 'en_attente') {
     return <Countdown deadline={r.deadline} label="Demande en cuisine" />
   }
+  if (r?.status === 'alternative') {
+    return <div className="req editing">Le chef propose : {findDish(r.proposalDishId)?.name ?? 'un autre plat'} · Réponse attendue</div>
+  }
   if (r?.status === 'refusee' || r?.status === 'expiree') {
     return (
       <div className="req refused">
-        {r.status === 'refusee' ? 'Modification refusée' : 'Pas de réponse de la cuisine'}, plat servi comme sur la carte
+        {r.status === 'refusee' ? 'Modification refusée' : 'Délai dépassé'} · Vous pouvez modifier votre choix avant d’envoyer la commande
       </div>
     )
   }

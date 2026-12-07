@@ -34,7 +34,7 @@ export default function SeatZone({ seat, client, items, flipped, roundOpen, canV
           ? <span className="chip">{client.paid ? 'Payé ✓' : 'Téléphone lié'}</span>
           : (
             <div className="link-phone">
-              <span>Scannez pour vos régimes<br />et modifier un plat</span>
+              <span>Scannez pour suivre et modifier<br />vos plats sur votre téléphone</span>
               <div className="qr"><QRCodeSVG value={qrUrl} size={58} /></div>
             </div>
           )}
@@ -75,7 +75,6 @@ export default function SeatZone({ seat, client, items, flipped, roundOpen, canV
                     {it.status !== 'choisi' && <ItemStatus status={it.status} />}
                     {editable && !editing && (
                       <span className="item-actions">
-                        {linked && <button className="mini" onClick={() => actions.edit(seat, it.id)}>Modifier</button>}
                         <button className="mini ghost" onClick={() => actions.remove(seat, it.id)}>✕</button>
                       </span>
                     )}
@@ -83,8 +82,7 @@ export default function SeatZone({ seat, client, items, flipped, roundOpen, canV
                   {editing
                     ? (
                       <div className="req editing">
-                        Continuez sur votre téléphone
-                        <button className="mini ghost" onClick={() => actions.cancelEdit(seat)}>Annuler</button>
+                        Modification en cours sur le téléphone
                       </div>
                     )
                     : <RequestStatus item={it} />}
