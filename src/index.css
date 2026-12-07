@@ -707,3 +707,20 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
 .phone-toast.alert { background: #a74336; white-space: normal; text-align: center; width: min(360px, calc(100% - 32px)); border-radius: 12px; }
 .mobile .chip-btn.to-remove { border-color: #a74336; color: #8c3a2f; }
 .phone-item-actions { display: flex; gap: 8px; margin-top: 8px; }
+
+/* Médaillon lisible des deux côtés de la table : le texte est écrit deux fois,
+   la moitié du haut est retournée pour les places d'en face. */
+.tabletop .table-order-medallion.two-way {
+  width: clamp(190px, 20vw, 250px);
+  min-height: clamp(190px, 20vw, 250px);
+  gap: 4px;
+  padding: 16px 14px;
+}
+.tabletop .table-order-medallion.two-way .medallion-half { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.tabletop .table-order-medallion.two-way .medallion-half.flipped { transform: rotate(180deg); }
+.tabletop .table-order-medallion.two-way strong { font-size: clamp(.82rem, 1.25vw, 1.02rem); }
+.tabletop .table-order-medallion.two-way .table-medallion-icon { font-size: clamp(1rem, 1.8vw, 1.35rem); }
+@media (max-height: 650px) {
+  .tabletop .table-order-medallion.two-way { width: 160px; min-height: 160px; padding: 10px 8px; }
+  .tabletop .table-order-medallion.two-way strong { font-size: .74rem; }
+}

@@ -91,18 +91,23 @@ export default function Table() {
           ) : roundOpen && !justSent ? (
             <p className="muted">{validated} / {clients} client(s) ont validé{linked ? ' sur les deux tables' : ''}</p>
           ) : orderWaiting ? (
-            <div className="table-order-medallion" role="status" aria-live="polite">
-              <span className="table-medallion-ornament" aria-hidden="true">❧</span>
+            <div className="table-order-medallion two-way" role="status" aria-live="polite">
+              {/* Le texte est écrit deux fois : une moitié tournée pour les places d'en face. */}
+              <MedallionHalf flipped><strong>Votre commande<br />est en cuisine</strong></MedallionHalf>
               <span className="table-medallion-icon" aria-hidden="true">♨</span>
-              <strong>Votre commande<br />est en cuisine</strong>
+              <MedallionHalf><strong>Votre commande<br />est en cuisine</strong></MedallionHalf>
             </div>
           ) : orderReady ? (
-            <div className="table-order-medallion table-order-medallion-ready" role="status" aria-live="polite">
-              <span className="table-medallion-ornament" aria-hidden="true">❧</span>
-              <span className="table-medallion-icon" aria-hidden="true">♨</span>
-              <strong>Commande prête !</strong>
-              <span className="table-medallion-divider" aria-hidden="true">✦</span>
-              <span className="table-medallion-caption">Le serveur va vous servir.</span>
+            <div className="table-order-medallion table-order-medallion-ready two-way" role="status" aria-live="polite">
+              <MedallionHalf flipped>
+                <strong>Commande prête !</strong>
+                <span className="table-medallion-caption">Le serveur va vous servir.</span>
+              </MedallionHalf>
+              <span className="table-medallion-icon" aria-hidden="true">✦</span>
+              <MedallionHalf>
+                <strong>Commande prête !</strong>
+                <span className="table-medallion-caption">Le serveur va vous servir.</span>
+              </MedallionHalf>
             </div>
           ) : justSent ? (
             <div className="sent-msg">Commande envoyée en cuisine</div>
@@ -124,6 +129,15 @@ export default function Table() {
       </div>
 
       <div className="row">{zone(3, false)}{zone(4, false)}</div>
+    </div>
+  )
+}
+
+// Une moitié du médaillon. La moitié du haut est tournée pour les clients assis en face.
+function MedallionHalf({ flipped, children }) {
+  return (
+    <div className={'medallion-half' + (flipped ? ' flipped' : '')} aria-hidden={flipped ? 'true' : undefined}>
+      {children}
     </div>
   )
 }
