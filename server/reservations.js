@@ -1,7 +1,7 @@
 // Les comptes clients, les réservations et la liste d'attente.
 // Gardés en mémoire comme le reste : ils disparaissent si on relance le serveur.
 import {
-  TABLES, MAX_GUESTS, MEAL_DURATION, SERVICES, PLACEMENTS,
+  TABLE_ORDER, waiterFor, TABLES, MAX_GUESTS, MEAL_DURATION, SERVICES, PLACEMENTS,
   tablesNeeded, tablesInZone, toMinutes, nextDays, dateKey, fromKey, overlaps,
 } from '../shared/booking.js'
 
@@ -9,9 +9,11 @@ export const accounts = {} // deviceId -> { deviceId, name, phone, email }
 export const reservations = []
 export const waitlist = []
 
+const validEmail = email => typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+
 export function setAccount(deviceId, { name, phone, email }) {
   if (!deviceId) return { error: 'Appareil non identifié.' }
-  if (!name?.trim() || !phone?.trim()) return { error: 'Le nom et le téléphone sont obligatoires.' }
+  if (!name?.trim() || !phone?.trim() || !validEmail(email)) return { error: 'Nom, téléphone et e-mail valide obligatoires.' }
   const account = {
     deviceId,
     name: name.trim().slice(0, 60),
@@ -42,7 +44,7 @@ function isPast(date, time) {
 }
 
 function isFree(date, time, guests) {
-  return !isPast(date, time) && tablesUsed(date, time) + tablesNeeded(guests) <= TABLES
+  return !isPast(date, time) && chooseTables(date, time, guests).length === tablesNeeded(guests)
 }
 
 // Tables déjà attribuées sur un créneau (ou en attente de réponse).
@@ -59,7 +61,19 @@ export function freeTablesInZone(date, time, placement, excludeResa = null) {
 }
 
 // Pour chaque service, les créneaux : libres globalement et par zone (Intérieur / Extérieur).
-export function availability(date, guests) {
+// Les groupes de 5 à 8 restent dans une seule zone de service.
+export function chooseTables(date, time, guests, placement = 'Pas de préférence', occupied = [], exclude = null) {
+  const free = freeTablesInZone(date, time, placement, exclude).filter(id => !occupied.includes(id))
+  const needed = tablesNeeded(guests)
+  for (const id of TABLE_ORDER) {
+    if (!free.includes(id)) continue
+    const group = [id, ...TABLE_ORDER.filter(t => t !== id && free.includes(t) && waiterFor(t) === waiterFor(id))]
+    if (group.length >= needed) return group.slice(0, needed)
+  }
+  return []
+}
+
+export function availability(date, guests, occupied = []) {
   const needed = tablesNeeded(guests)
   const result = {}
   for (const [key, service] of Object.entries(SERVICES)) {
@@ -67,11 +81,14 @@ export function availability(date, guests) {
       label: service.label,
       slots: service.slots.map((time) => {
         const past = isPast(date, time)
+        const live = liveOccupied(date, time, occupied)
         const freeInt = past ? 0 : freeTablesInZone(date, time, 'Intérieur').length
         const freeExt = past ? 0 : freeTablesInZone(date, time, 'Extérieur').length
         return {
           time,
-          free: !past && (freeInt + freeExt) >= needed && isFree(date, time, guests),
+          free: !past && chooseTables(date, time, guests, 'Pas de préférence', live).length === needed,
+          availableInterior: !past && chooseTables(date, time, guests, 'Intérieur', live).length === needed,
+          availableExterior: !past && chooseTables(date, time, guests, 'Extérieur', live).length === needed,
           freeInterior: freeInt,
           freeExterior: freeExt,
           past,
@@ -85,13 +102,18 @@ export function availability(date, guests) {
 function checkRequest({ date, time, guests, name, phone }) {
   if (!nextDays().includes(date)) return 'Date hors des 3 semaines de réservation.'
   if (!Object.values(SERVICES).some((s) => s.slots.includes(time))) return 'Créneau inconnu.'
-  if (!(guests >= 1 && guests <= MAX_GUESTS)) return 'Nombre de personnes invalide.'
+  if (!(Number.isInteger(guests) && guests >= 1 && guests <= MAX_GUESTS)) return 'Nombre de personnes invalide.'
   if (!name?.trim() || !phone?.trim()) return 'Le nom et le téléphone sont obligatoires.'
   return null
 }
 
-// Le client envoie une demande de réservation : elle arrive "en_attente" chez le réceptionniste.
-export function create(data, deviceId) {
+// La création confirme la réservation directement après contrôle de disponibilité.
+// Une table encore occupée bloque aussi les créneaux imminents, même si le repas a débordé.
+function liveOccupied(date, time, occupied) {
+  const now = new Date()
+  return date === dateKey(now) && toMinutes(time) < now.getHours()*60+now.getMinutes()+MEAL_DURATION ? occupied : []
+}
+export function create(data, deviceId, occupied = []) {
   const guests = Number(data.guests)
   const error = checkRequest({ ...data, guests })
   if (error) return { error }
@@ -116,6 +138,16 @@ export function create(data, deviceId) {
     refuseReason: '',
     createdAt: Date.now(),
   }
+  if (isPast(resa.date, resa.time)) return { error: 'Ce créneau est passé.' }
+  const account = accounts[deviceId]
+  if (!account || !validEmail(account.email)) return { error: 'Un compte avec e-mail et téléphone est requis.' }
+  resa.email = account.email
+  resa.name = account.name
+  resa.phone = account.phone
+  resa.tableIds = chooseTables(resa.date, resa.time, guests, resa.placement, liveOccupied(resa.date, resa.time, occupied))
+  if (!resa.tableIds.length) return { error: 'Ce créneau vient de devenir indisponible.' }
+  resa.status = 'confirmee'
+  resa.confirmed = true
   reservations.unshift(resa)
   return { resa }
 }
@@ -152,6 +184,7 @@ export function accept(id, tableIds) {
   if (!r || !['en_attente', 'confirmee'].includes(r.status)) return { error: 'Demande introuvable ou déjà traitée.' }
   const ids = [...new Set((tableIds ?? []).map(Number))].filter((t) => t >= 1 && t <= TABLES)
   const needed = tablesNeeded(r.guests)
+  if (ids.some(t => waiterFor(t) !== waiterFor(ids[0]))) return { error: "Les tables doivent appartenir au même serveur." }
   if (ids.length !== needed) return { error: `Il faut sélectionner exactement ${needed} table(s).` }
   const taken = takenTables(r)
   if (ids.some((t) => taken.includes(t))) return { error: 'Une de ces tables est déjà prise sur ce créneau.' }
@@ -216,7 +249,7 @@ export function answerAlternative(id, accepted) {
 
   const { date, time, placement } = r.alternative
   const needed = tablesNeeded(r.guests)
-  const freeInZone = freeTablesInZone(date, time, placement, r)
+  const freeInZone = chooseTables(date, time, r.guests, placement, [], r)
   if (freeInZone.length < needed) {
     return { error: 'Les tables de ce créneau alternatif viennent d\'être prises.' }
   }
@@ -287,18 +320,11 @@ export function checkWaitlist(date) {
   return changed
 }
 
-export function acceptWait(id) {
+export function acceptWait(id, occupied = []) {
   const w = waitlist.find((x) => x.id === id)
   if (!w || w.status !== 'proposee') return { error: 'Cette proposition n\'est plus valable.' }
-  const res = create(w, w.deviceId)
+  const res = create(w, w.deviceId, occupied)
   if (res.error) { w.status = 'attente'; return res }
-  // Liste d'attente acceptée : confirme directement avec attribution auto
-  const needed = tablesNeeded(w.guests)
-  const free = freeTablesInZone(w.date, w.time, 'Pas de préférence')
-  if (free.length >= needed) {
-    res.resa.status = 'confirmee'
-    res.resa.tableIds = free.slice(0, needed)
-  }
   w.status = 'convertie'
   return res
 }
@@ -307,6 +333,21 @@ export function declineWait(id) {
   const w = waitlist.find((x) => x.id === id)
   if (w) w.status = 'annulee'
   return w
+}
+
+export function walkIn(data, occupied) {
+  const guests = Number(data.guests)
+  if (!Number.isInteger(guests) || guests < 1 || guests > MAX_GUESTS) return { error: 'Nombre de personnes invalide.' }
+  if (!data.name?.trim() || !data.phone?.trim() || !validEmail(data.email)) return { error: 'Nom, téléphone et e-mail valide obligatoires.' }
+  const now = new Date(), date = dateKey(now), time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`
+  const tableIds = chooseTables(date, time, guests, 'Pas de préférence', occupied)
+  if (!tableIds.length) return { error: 'Aucune table disponible pour ce groupe.' }
+  const existing = Object.values(accounts).find(a => a.email.toLowerCase() === data.email.trim().toLowerCase() && a.phone.replace(/\s/g,'') === data.phone.trim().replace(/\s/g,''))
+  const deviceId = existing?.deviceId ?? 'walkin-' + Math.random().toString(36).slice(2)
+  if (!existing) setAccount(deviceId, data)
+  const resa = { id: Math.random().toString(36).slice(2,8).toUpperCase(), deviceId, date, time, guests, name: data.name.trim(), phone: data.phone.trim(), email: data.email.trim(), placement: 'Pas de préférence', occasion: 'Aucune', diets: [], note: '', guestList: [], confirmed: true, status: 'confirmee', tableIds, alternative: null, refuseReason: '', createdAt: Date.now(), walkIn: true }
+  reservations.unshift(resa)
+  return { resa }
 }
 
 export function forDevice(deviceId) {
@@ -428,6 +469,11 @@ export function seed() {
     }
   )
 
+  for (const r of reservations.filter(r => r.status === 'en_attente')) {
+    const ids = chooseTables(r.date, r.time, r.guests, r.placement)
+    if (ids.length) { r.tableIds = ids; r.status = 'confirmee'; r.confirmed = true }
+  }
+
   // 3) Remplissage léger des autres jours
   const names = ['Martin', 'Petit', 'Durand', 'Leroy', 'Simon', 'Garcia', 'Roux']
   let n = 7
@@ -461,10 +507,8 @@ export function seed() {
         refuseReason: '',
         createdAt: Date.now() - 7200000,
       }
-      const freeZone = freeTablesInZone(date, time, placement, resa)
-      const freeAny = freeTablesInZone(date, time, 'Pas de préférence', resa)
-      const pool = freeZone.length >= tablesNeeded(guests) ? freeZone : freeAny
-      resa.tableIds = pool.slice(0, tablesNeeded(guests))
+      resa.tableIds = chooseTables(date, time, guests, placement)
+      if (!resa.tableIds.length) resa.tableIds = chooseTables(date, time, guests)
       if (resa.tableIds.length > 0) reservations.push(resa)
     }
   }

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { socket } from '../../socket.js'
 import { MSG } from '../../../shared/messages.js'
-import { formatDay } from '../../../shared/booking.js'
+import { formatDay, dateKey } from '../../../shared/booking.js'
 
 const STATUS = {
   en_attente: 'En attente de validation',
@@ -12,6 +12,7 @@ const STATUS = {
   refusee: 'Refusée',
   installee: 'Vous êtes à table',
   annulee: 'Annulée',
+  terminee: 'Terminée',
 }
 const STATUS_CLASS = {
   en_attente: 'envoye',
@@ -72,11 +73,13 @@ function Invite({ resa, base }) {
 export default function MyBookings({ mine }) {
   const base = useInviteBase()
   const { resas, waitlist } = mine
+  const [arrivalError,setArrivalError] = useState('')
 
   if (resas.length === 0 && waitlist.length === 0) return <p className="muted">Aucune réservation pour l'instant.</p>
 
   return (
     <>
+      {arrivalError && <p className="error" role="alert">{arrivalError}</p>}
       {waitlist.map((w) => (
         <section key={w.id} className={'card' + (w.status === 'annulee' ? ' faded' : '')}>
           <div className="item-line">
@@ -114,6 +117,7 @@ export default function MyBookings({ mine }) {
               <p className="ok-text small">Table attribuée : Table {r.tableIds.join(' + ')}</p>
             )}
             {r.status === 'installee' && <p className="small">Table {r.tableIds.join(' + ')}</p>}
+            {r.status === 'confirmee' && r.date === dateKey(new Date()) && <button className="wide" disabled={!!r.arrivedAt} onClick={()=>socket.timeout(5000).emit(MSG.RESA_ARRIVAL,{id:r.id},(err,res)=>setArrivalError(err||res?.error?(res?.error||'Pas de réponse du serveur.') : ''))}>{r.arrivedAt?'Arrivée signalée':'Je suis arrivé'}</button>}
             {r.status === 'confirmee' && <Invite resa={r} base={base} />}
             {['en_attente', 'alternative', 'confirmee'].includes(r.status) && (
               <button className="wide ghost" style={{ marginTop: 10 }} onClick={() => socket.emit(MSG.RESA_CANCEL, { id: r.id })}>

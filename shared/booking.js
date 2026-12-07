@@ -1,6 +1,8 @@
 // Les règles de réservation, communes au serveur, à l'appli téléphone et à la réception.
 
 export const TABLES = 20 // vingt tables pour les deux serveurs
+export const TABLE_ORDER = Array.from({length: 10}, (_, i) => [i+1, i+11]).flat()
+export const waiterFor = id => Number(id) <= 10 ? 1 : 2
 export const SEATS_PER_TABLE = 4
 export const MAX_GUESTS = 8 // au-delà, on demande d'appeler le restaurant
 export const DAYS_AHEAD = 21 // on réserve sur 3 semaines

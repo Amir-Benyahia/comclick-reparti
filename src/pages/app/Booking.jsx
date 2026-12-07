@@ -1,5 +1,5 @@
 // Demander une réservation : personnes, jour, créneau, emplacement (Intérieur / Extérieur), puis validation.
-// La demande est envoyée au réceptionniste qui l'accepte, la refuse ou propose une alternative.
+// Le serveur central confirme et attribue automatiquement une table disponible.
 import { useEffect, useState } from 'react'
 import { socket } from '../../socket.js'
 import { MSG } from '../../../shared/messages.js'
@@ -18,12 +18,13 @@ export default function Booking({ account, onSeeMine }) {
     name: account?.name ?? '',
     phone: account?.phone ?? '',
     occasion: 'Aucune',
-    placement: 'Intérieur',
+    placement: 'Pas de préférence',
     diets: [],
     note: '',
   })
   const [error, setError] = useState(null)
   const [done, setDone] = useState(null)
+  const [sending, setSending] = useState(false)
 
   useEffect(() => {
     if (account) {
@@ -38,8 +39,10 @@ export default function Booking({ account, onSeeMine }) {
   useEffect(() => {
     setTime(null)
     setServices(null)
-    socket.emit(MSG.RESA_AVAILABILITY, { date, guests }, (res) => setServices(res.services))
-  }, [date, guests])
+    let active = true
+    socket.emit(MSG.RESA_AVAILABILITY, { date, guests }, (res) => { if (active) setServices(res.services) })
+    return () => { active = false }
+  }, [date, guests, form.placement])
 
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }))
   const toggleDiet = (d) => set('diets', form.diets.includes(d) ? form.diets.filter((x) => x !== d) : [...form.diets, d])
@@ -47,9 +50,12 @@ export default function Booking({ account, onSeeMine }) {
   const hasFull = allSlots.some((s) => !s.free && !s.past)
 
   function confirm() {
+    if (sending) return
+    setSending(true)
     const msg = waiting ? MSG.WAIT_JOIN : MSG.RESA_CREATE
-    socket.emit(msg, { date, time, guests, ...form }, (res) => {
-      if (res.error) { setError(res.error); setStep('choix'); return }
+    socket.timeout(5000).emit(msg, { date, time, guests, ...form }, (err, res) => {
+      setSending(false)
+      if (err || res?.error) { setError(res?.error || 'Pas de réponse du serveur. Vérifiez vos réservations avant de réessayer.'); setTime(null); setStep('choix'); socket.emit(MSG.RESA_AVAILABILITY, {date,guests}, r=>setServices(r.services)); return }
       setError(null)
       setDone(res.resa ?? { ...res.entry, waiting: true })
       setStep('fait')
@@ -65,7 +71,7 @@ export default function Booking({ account, onSeeMine }) {
       name: account?.name ?? '',
       phone: account?.phone ?? '',
       occasion: 'Aucune',
-      placement: 'Intérieur',
+      placement: 'Pas de préférence',
       diets: [],
       note: '',
     })
@@ -75,7 +81,7 @@ export default function Booking({ account, onSeeMine }) {
     return (
       <section className="card center-text appear">
         <div className="big-check">{done.waiting ? '…' : '✓'}</div>
-        <h2>{done.waiting ? "Vous êtes sur la liste d'attente" : 'Demande envoyée'}</h2>
+        <h2>{done.waiting ? "Vous êtes sur la liste d'attente" : 'Réservation confirmée'}</h2>
         <p>
           {formatDay(done.date, true)} à {done.time}<br />
           {done.guests} personne(s) · {done.placement || 'Salle'}<br />
@@ -85,10 +91,10 @@ export default function Booking({ account, onSeeMine }) {
           <p className="muted small">On vous prévient ici dès qu'une table se libère.</p>
         ) : (
           <p className="muted small">
-            Code <strong>{done.id}</strong>. La réception vérifie les disponibilités et vous répondra ici en temps réel.
+            Code <strong>{done.id}</strong>. Votre table est réservée. Présentez ce code à votre arrivée.
           </p>
         )}
-        <button className="wide" onClick={onSeeMine}>Suivre ma demande</button>
+        <button className="wide" onClick={onSeeMine}>Voir ma réservation</button>
         <button className="wide ghost" onClick={restart}>Nouvelle demande</button>
       </section>
     )
@@ -105,8 +111,8 @@ export default function Booking({ account, onSeeMine }) {
           {!waiting && ` · ${form.placement}`}
         </p>
 
-        <label className="field">Nom<input value={form.name} onChange={(e) => set('name', e.target.value)} /></label>
-        <label className="field">Téléphone<input type="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} /></label>
+        <label className="field">Nom<input value={form.name} readOnly /></label>
+        <label className="field">Téléphone<input type="tel" value={form.phone} readOnly /></label>
 
         {!waiting && (
           <>
@@ -129,8 +135,8 @@ export default function Booking({ account, onSeeMine }) {
           </>
         )}
 
-        <button className="wide" disabled={!form.name.trim() || !form.phone.trim()} onClick={confirm}>
-          {waiting ? "M'inscrire sur la liste d'attente" : 'Envoyer la demande à la réception'}
+        <button className="wide" disabled={sending || !form.name.trim() || !form.phone.trim()} onClick={confirm}>
+          {waiting ? "M'inscrire sur la liste d'attente" : 'Confirmer la réservation'}
         </button>
       </section>
     )
@@ -184,17 +190,15 @@ export default function Booking({ account, onSeeMine }) {
             <div className="muted small">{s.label}</div>
             <div className="slots">
               {s.slots.map((slot) => {
-                const selectable = waiting ? !slot.free && !slot.past : !slot.past
-                const zoneTight =
-                  (form.placement === 'Extérieur' && slot.freeExterior < tablesNeeded(guests)) ||
-                  (form.placement === 'Intérieur' && slot.freeInterior < tablesNeeded(guests))
+                const available = form.placement === 'Intérieur' ? slot.availableInterior : form.placement === 'Extérieur' ? slot.availableExterior : slot.free
+                const selectable = waiting ? !slot.free && !slot.past : available
+                if (!selectable) return null
                 return (
                   <button
                     key={slot.time}
                     className={'slot' + (time === slot.time ? ' on' : '') + (waiting && selectable ? ' full' : '')}
                     disabled={!selectable}
                     onClick={() => setTime(slot.time)}
-                    title={zoneTight ? 'Emplacement souhaité complet — alternative possible' : undefined}
                   >
                     {slot.time}
                   </button>
@@ -203,21 +207,7 @@ export default function Booking({ account, onSeeMine }) {
             </div>
           </div>
         ))}
-        {time && (() => {
-          const picked = allSlots.find((s) => s.time === time)
-          if (!picked) return null
-          const needed = tablesNeeded(guests)
-          const extTight = form.placement === 'Extérieur' && picked.freeExterior < needed
-          const intTight = form.placement === 'Intérieur' && picked.freeInterior < needed
-          if (extTight || intTight) {
-            return (
-              <p className="hint small" style={{ marginTop: 10 }}>
-                La zone <strong>{form.placement}</strong> semble complète à {time}. Vous pouvez tout de même envoyer votre demande : la réception pourra vous proposer une alternative.
-              </p>
-            )
-          }
-          return null
-        })()}
+        {services && !waiting && !allSlots.some(slot => form.placement === 'Intérieur' ? slot.availableInterior : form.placement === 'Extérieur' ? slot.availableExterior : slot.free) && <p className="muted">Aucun créneau disponible pour ces critères.</p>}
       </section>
 
       <button className="wide sticky" disabled={!time} onClick={() => setStep('infos')}>

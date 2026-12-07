@@ -6,10 +6,11 @@ import { Server } from 'socket.io'
 import { findDish } from '../shared/menu.js'
 import { MSG, EDIT_DELAY_MS } from '../shared/messages.js'
 import { canSendGroup, canValidate, isPending } from '../shared/rules.js'
-import { TABLES } from '../shared/booking.js'
+import { TABLES, waiterFor, dateKey } from '../shared/booking.js'
 import * as resas from './reservations.js'
+import { restoreAccounts, syncContacts, listContacts } from './contacts.js'
 
-const PORT = 3001
+const PORT = Number(process.env.PORT) || 3001
 const SEATS = 4
 
 // ---------- L'état ----------
@@ -26,6 +27,7 @@ function emptyTable(id, open = false) {
   return { id, open, clients: [], items: [], linked: null, announced: [], assistance: null }
 }
 for (let id = 1; id <= TABLES; id++) tables[id] = emptyTable(id)
+restoreAccounts(resas.accounts)
 resas.seed()
 
 const reviews = []
@@ -82,10 +84,13 @@ function sendTable(tableId) {
 }
 
 function waiterReservations() {
-  return resas.reservations.filter(r => ['confirmee', 'installee'].includes(r.status)).map(({id, name, date, time, guests, placement, tableIds, status}) => ({id, name, date, time, guests, placement, tableIds, status}))
+  return resas.reservations.map(({id, name, date, time, guests, placement, tableIds, status, walkIn, arrivedAt, receptionWaiter}) => ({id, name, date, time, guests, placement, tableIds, status, walkIn, arrivedAt, receptionWaiter}))
 }
 
+function contacts() { return listContacts(resas.accounts, resas.reservations) }
 function sendReservations() {
+  syncContacts(resas.accounts, resas.reservations)
+  io.to('serveur').emit(MSG.WAITER_CONTACTS, contacts())
   io.to('serveur').emit(MSG.WAITER_RESERVATIONS, waiterReservations())
   io.to('reception').emit(MSG.RESA_LIST, {
     reservations: resas.reservations,
@@ -123,9 +128,13 @@ function unlink(table) {
 // ---------- Connexions ----------
 io.on('connection', (socket) => {
   socket.on(MSG.JOIN, ({ role, tableId, deviceId }) => {
+    // Un navigateur ne conserve pas les anciens salons lorsqu'il change d'écran.
+    for (const room of socket.rooms) if (room !== socket.id) socket.leave(room)
+    socket.data.deviceId = undefined
+    socket.data.waiterId = role === 'serveur' ? (Number(deviceId) === 2 ? 2 : 1) : null
     if (role === 'table' || role === 'mobile') {
       socket.join('table:' + tableId)
-      socket.emit(MSG.TABLE_STATE, publicTable(tables[tableId]))
+      if (tables[tableId]) socket.emit(MSG.TABLE_STATE, publicTable(tables[tableId]))
     } else if (role === 'invite') {
       // Un invité qui ouvre le lien partagé : il pose juste des questions.
     } else if (role === 'app') {
@@ -133,24 +142,26 @@ io.on('connection', (socket) => {
       socket.data.deviceId = deviceId
       socket.join('app:' + deviceId)
       sendDevice(deviceId)
-    } else {
+    } else if (['serveur','cuisine','reception'].includes(role)) {
       socket.join('staff')
       socket.join(role)
       socket.emit(MSG.ALL_STATE, Object.values(tables))
       if (role === 'reception') sendReservations()
-      if (role === 'serveur') socket.emit(MSG.WAITER_RESERVATIONS, waiterReservations())
+      if (role === 'serveur') { socket.join('serveur:' + socket.data.waiterId); socket.emit(MSG.WAITER_RESERVATIONS, waiterReservations()); socket.emit(MSG.WAITER_CONTACTS, contacts()) }
     }
     console.log(`[join] ${role}${tableId ? ' table ' + tableId : ''}`)
   })
 
   // ----- Réception : gestion physique des tables -----
   socket.on(MSG.TABLE_OPEN, ({ tableId }) => {
+    if (!socket.rooms.has('reception')) return
     if (!tables[tableId] || tables[tableId].open) return
     tables[tableId] = emptyTable(tableId, true)
     sendTable(tableId)
   })
 
   socket.on(MSG.TABLE_CLOSE, ({ tableId }) => {
+    if (!socket.rooms.has('reception')) return
     if (!tables[tableId]) return
     const other = unlink(tables[tableId])
     tables[tableId] = emptyTable(tableId)
@@ -162,7 +173,7 @@ io.on('connection', (socket) => {
   socket.on(MSG.TABLE_LINK, ({ tableId, otherId }) => {
     const a = tables[tableId]
     const b = tables[otherId]
-    if (!a?.open || !b?.open || a === b || a.linked || b.linked) return
+    if (!socket.rooms.has('reception') || !a?.open || !b?.open || a === b || a.linked || b.linked || waiterFor(a.id)!==waiterFor(b.id)) return
     a.linked = b.id
     b.linked = a.id
     sendTable(a.id)
@@ -170,7 +181,7 @@ io.on('connection', (socket) => {
 
   socket.on(MSG.TABLE_UNLINK, ({ tableId }) => {
     const table = tables[tableId]
-    if (!table?.linked) return
+    if (!socket.rooms.has('reception') || !table?.linked) return
     const other = unlink(table)
     sendTable(table.id)
     sendTable(other.id)
@@ -178,6 +189,7 @@ io.on('connection', (socket) => {
 
   // ----- Réception : traitement des demandes de réservation -----
   socket.on(MSG.RESA_ACCEPT, ({ id, tableIds }, reply) => {
+    if (!socket.rooms.has('reception')) return reply?.({error:'Accès réservé à la réception historique.'})
     const res = resas.accept(id, tableIds ?? [])
     reply?.({ error: res.error, resa: res.resa })
     if (res.resa) {
@@ -187,6 +199,7 @@ io.on('connection', (socket) => {
   })
 
   socket.on(MSG.RESA_REFUSE, ({ id, reason }, reply) => {
+    if (!socket.rooms.has('reception')) return reply?.({error:'Accès réservé à la réception historique.'})
     const res = resas.refuse(id, reason)
     reply?.({ error: res.error, resa: res.resa })
     if (res.resa) {
@@ -197,6 +210,7 @@ io.on('connection', (socket) => {
   })
 
   socket.on(MSG.RESA_PROPOSE, ({ id, date, time, placement, note }, reply) => {
+    if (!socket.rooms.has('reception')) return reply?.({error:'Accès réservé à la réception historique.'})
     const res = resas.proposeAlternative(id, { date, time, placement, note })
     reply?.({ error: res.error, resa: res.resa })
     if (res.resa) {
@@ -207,6 +221,7 @@ io.on('connection', (socket) => {
 
   // Réattribution de tables sur une réservation confirmée.
   socket.on(MSG.RESA_ASSIGN, ({ id, tableIds }, reply) => {
+    if (!socket.rooms.has('reception')) return reply?.({error:'Accès réservé à la réception historique.'})
     const res = resas.assign(id, tableIds ?? [])
     reply?.({ error: res.error })
     if (res.resa) {
@@ -217,11 +232,14 @@ io.on('connection', (socket) => {
 
   // A l'arrivée du groupe, la réception l'installe sur les tables attribuées.
   // Avec deux tables, elles sont couplées automatiquement.
-  socket.on(MSG.RESA_SEAT, ({ id }, reply) => {
+  function seatReservation(id, reply) {
     const resa = resas.find(id)
-    if (!resa || resa.tableIds.length === 0) {
+    if (!resa || resa.date !== dateKey(new Date()) || resa.tableIds.length === 0) {
       return reply?.({ error: 'Aucune table attribuée à cette réservation.' })
     }
+    const now = new Date(), time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`
+    const conflicts = resas.takenTablesAt(resa.date, time, resa)
+    if (resa.tableIds.some(id=>conflicts.includes(id))) return reply?.({error:'Ce groupe arrive trop tôt ou trop tard : une autre réservation chevauche le repas.'})
     const occupied = resa.tableIds.filter((tid) => tables[tid]?.open)
     if (occupied.length > 0) {
       return reply?.({ error: `La table ${occupied.join(', ')} est déjà ouverte. Libérez-la d'abord.` })
@@ -247,27 +265,85 @@ io.on('connection', (socket) => {
     sendTable(ids[0])
     sendReservations()
     sendDevice(resa.deviceId)
-    reply?.({ ok: true })
+    reply?.({ ok: true, tableIds: ids, waiterId: waiterFor(ids[0]) })
+  }
+  const occupiedIds = () => Object.values(tables).filter(t=>t.open).map(t=>t.id)
+  const isWaiter = () => socket.rooms.has('serveur')
+  const owns = id => isWaiter() && waiterFor(id) === socket.data.waiterId
+  socket.on(MSG.RESA_CLAIM, ({id}, reply) => {
+    const r=resas.find(id)
+    if (!isWaiter() || !r || r.status !== 'confirmee' || r.date !== dateKey(new Date())) return reply?.({error:'Accueil indisponible.'})
+    if (r.receptionWaiter && r.receptionWaiter !== socket.data.waiterId) return reply?.({error:'L’autre serveur prend déjà en charge cet accueil.'})
+    r.receptionWaiter = socket.data.waiterId
+    sendReservations(); reply?.({ok:true})
+  })
+  socket.on(MSG.RESA_UNCLAIM, ({id}, reply) => {
+    const r=resas.find(id)
+    if (!isWaiter() || !r || r.status !== 'confirmee' || r.receptionWaiter !== socket.data.waiterId) return reply?.({error:'Accueil indisponible.'})
+    delete r.receptionWaiter
+    sendReservations(); reply?.({ok:true})
+  })
+  socket.on(MSG.RESA_SEAT, ({id}, reply) => {
+    if (!isWaiter() && !socket.rooms.has('reception')) return reply?.({error:'Accès réservé au personnel.'})
+    const r=resas.find(id)
+    if (isWaiter() && r?.receptionWaiter !== socket.data.waiterId) return reply?.({error:'Prenez d’abord en charge cet accueil.'})
+    seatReservation(id, reply)
+  })
+  socket.on(MSG.WALK_IN, (data, reply) => {
+    if (!isWaiter()) return reply?.({error:'Accès réservé au personnel.'})
+    const res = resas.walkIn(data, Object.values(tables).filter(t=>t.open).map(t=>t.id))
+    if (res.error) return reply?.(res)
+    res.resa.receptionWaiter = socket.data.waiterId
+    seatReservation(res.resa.id, reply)
+  })
+  socket.on(MSG.TABLE_RELEASE, ({tableId}, reply) => {
+    const table = tables[tableId]
+    if (!owns(tableId) || !table?.open) return reply?.({error:'Table indisponible ou hors zone.'})
+    const group = groupOf(table)
+    if (group.some(t => !owns(t.id))) return reply?.({error:'Table couplée hors zone.'})
+    if (group.some(t => t.items.some(i=>i.status !== 'servi'))) return reply?.({error:'Des plats restent à servir.'})
+    const ids = group.map(t=>t.id)
+    for (const t of group) tables[t.id] = emptyTable(t.id)
+    for (const r of resas.reservations) if (r.status === 'installee' && r.tableIds.some(id=>ids.includes(id))) {r.status='terminee';sendDevice(r.deviceId)}
+    for (const id of ids) sendTable(id)
+    for (const w of resas.checkWaitlist(dateKey(new Date()))) sendDevice(w.deviceId)
+    sendReservations()
+    reply?.({ok:true})
+  })
+  socket.on(MSG.COURSE_SERVED, ({tableId, category}, reply) => {
+    const table = tables[tableId]
+    if (!owns(tableId) || !table?.open) return reply?.({error:'Table hors zone.'})
+    const items = table.items.filter(i=>i.status !== 'choisi' && findDish(i.dishId)?.category === category)
+    if (!items.some(i=>i.status==='pret') || items.some(i=>!['pret','servi'].includes(i.status))) return reply?.({error:'Cette catégorie n’est pas encore prête.'})
+    for (const i of items) i.status='servi'
+    sendTable(tableId); reply?.({ok:true})
   })
 
   // ----- Appli téléphone : compte client & réservations -----
   socket.on(MSG.ACCOUNT_SET, (data, reply) => {
     const res = resas.setAccount(socket.data.deviceId, data)
     reply?.(res)
-    if (res.account) sendDevice(socket.data.deviceId)
+    if (res.account) { sendDevice(socket.data.deviceId); sendReservations() }
   })
 
   socket.on(MSG.RESA_AVAILABILITY, ({ date, guests }, reply) => {
-    reply({ services: resas.availability(date, Number(guests)) })
+    reply({ services: resas.availability(date, Number(guests), occupiedIds()) })
   })
 
   socket.on(MSG.RESA_CREATE, (data, reply) => {
-    const res = resas.create(data, socket.data.deviceId)
+    const res = resas.create(data, socket.data.deviceId, occupiedIds())
     reply(res)
     if (res.resa) {
       sendReservations()
       sendDevice(socket.data.deviceId)
     }
+  })
+
+  socket.on(MSG.RESA_ARRIVAL, ({id}, reply) => {
+    const r = resas.find(id)
+    if (!socket.data.deviceId || r?.deviceId !== socket.data.deviceId || r.status !== 'confirmee' || r.date !== dateKey(new Date())) return reply?.({error:'Arrivée non disponible.'})
+    if (!r.arrivedAt) r.arrivedAt = Date.now()
+    sendReservations(); sendDevice(r.deviceId); reply?.({ok:true})
   })
 
   // Le client accepte ou refuse l'alternative proposée par la réception.
@@ -322,7 +398,7 @@ io.on('connection', (socket) => {
   })
 
   socket.on(MSG.WAIT_ACCEPT, ({ id }, reply) => {
-    const res = resas.acceptWait(id)
+    const res = resas.acceptWait(id, occupiedIds())
     reply?.(res)
     sendDevice(socket.data.deviceId)
     sendReservations()
@@ -526,7 +602,7 @@ io.on('connection', (socket) => {
     if (!item || !['envoye', 'preparation'].includes(item.status)) return
     item.status = 'pret'
     sendTable(tableId)
-    io.to('serveur').emit(MSG.DISH_READY, { tableId, itemId, dishName: findDish(item.dishId).name })
+    io.to('serveur:' + waiterFor(tableId)).emit(MSG.DISH_READY, { tableId, itemId, dishName: findDish(item.dishId).name })
   })
 
   socket.on(MSG.ASSIST_REQUEST, ({ tableId }, reply) => {
@@ -538,7 +614,7 @@ io.on('connection', (socket) => {
   })
   socket.on(MSG.ASSIST_RESOLVE, ({ tableId }, reply) => {
     const table = tables[tableId]
-    if (!socket.rooms.has('serveur') || !table?.open || !table.assistance) return reply?.({error: 'Appel indisponible.'})
+    if (!owns(tableId) || !table?.open || !table.assistance) return reply?.({error: 'Appel indisponible.'})
     table.assistance = null
     sendTable(tableId)
     reply?.({ok: true})
@@ -546,7 +622,7 @@ io.on('connection', (socket) => {
   // ----- Serveur -----
   socket.on(MSG.DISH_SERVED, ({ tableId, itemId }, reply) => {
     const item = tables[tableId]?.items.find((i) => i.id === itemId)
-    if (!socket.rooms.has('serveur') || item?.status !== 'pret') return reply?.({error: 'Ce plat ne peut pas être servi.'})
+    if (!owns(tableId) || item?.status !== 'pret') return reply?.({error: 'Ce plat ne peut pas être servi.'})
     item.status = 'servi'
     sendTable(tableId)
     reply?.({ok: true})

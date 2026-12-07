@@ -1,10 +1,9 @@
 // Accueil COMCLICK : présentation du restaurant et accès aux interfaces.
-import { Routes, Route, Link } from 'react-router-dom'
+import { Routes, Route, Link, Navigate, useParams } from 'react-router-dom'
 import Table from './pages/Table.jsx'
 import Mobile from './pages/Mobile.jsx'
 import Cuisine from './pages/Cuisine.jsx'
 import Waiter from './pages/Waiter.jsx'
-import Reception from './pages/Reception.jsx'
 import AppHome from './pages/app/AppHome.jsx'
 import Invite from './pages/app/Invite.jsx'
 
@@ -41,10 +40,10 @@ function Home() {
             <span className="home-space-title">Réserver &amp; menus <span>↗</span></span>
             <span className="home-space-desc">Créer un compte, voir le menu du jour et demander une table.</span>
           </Link>
-          <Link className="home-space-card" to="/reception">
-            <span className="home-space-number">02 / RÉCEPTION</span>
-            <span className="home-space-title">Réception &amp; salle <span>↗</span></span>
-            <span className="home-space-desc">Valider les réservations, proposer des alternatives et gérer les tables.</span>
+          <Link className="home-space-card" to="/serveur/2">
+            <span className="home-space-number">02 / SERVICE · ZONE B</span>
+            <span className="home-space-title">Serveur 2 <span>↗</span></span>
+            <span className="home-space-desc">Accueil partagé et service des tables 11 à 20.</span>
           </Link>
           <Link className="home-space-card" to="/table/1">
             <span className="home-space-number">03 / TABLE</span>
@@ -61,9 +60,9 @@ function Home() {
             <span className="home-space-title">Les bons de cuisine <span>↗</span></span>
             <span className="home-space-desc">Suivre les commandes en temps réel.</span>
           </Link>
-          <Link className="home-space-card" to="/serveur">
+          <Link className="home-space-card" to="/serveur/1">
             <span className="home-space-number">07 / SERVICE</span>
-            <span className="home-space-title">Service en salle <span>↗</span></span>
+            <span className="home-space-title">Serveur 1 <span>↗</span></span>
             <span className="home-space-desc">Accueillir, servir et assister les clients.</span>
           </Link>
           <Link className="home-space-card" to="/table/2">
@@ -78,13 +77,15 @@ function Home() {
   )
 }
 
+function WaiterRoute() { const { waiterId } = useParams(); return <Waiter key={waiterId} /> }
+
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/serveur" element={<Waiter />} />
-      <Route path="/serveur/:waiterId" element={<Waiter />} />
-      <Route path="/reception" element={<Reception />} />
+      <Route path="/serveur/:waiterId" element={<WaiterRoute />} />
+      <Route path="/reception" element={<Navigate to="/serveur/1" replace />} />
       <Route path="/cuisine" element={<Cuisine />} />
       <Route path="/cuisine/:station" element={<Cuisine />} />
       <Route path="/table/:tableId" element={<Table />} />

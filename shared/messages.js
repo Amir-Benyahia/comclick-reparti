@@ -48,6 +48,13 @@ export const MSG = {
   ASSIST_REQUEST: 'assist:request',
   ASSIST_RESOLVE: 'assist:resolve',
   WAITER_RESERVATIONS: 'waiter:reservations',
+  WAITER_CONTACTS: 'waiter:contacts',
+  WALK_IN: 'resa:walk-in',
+  RESA_ARRIVAL: 'resa:arrival',
+  RESA_CLAIM: 'resa:claim',
+  RESA_UNCLAIM: 'resa:unclaim',
+  TABLE_RELEASE: 'table:release',
+  COURSE_SERVED: 'course:served',
   DISH_SERVED: 'dish:served', // le serveur a apporté le plat : { tableId, itemId }
 
   // serveur -> appareils

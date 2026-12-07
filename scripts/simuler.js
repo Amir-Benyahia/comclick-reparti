@@ -23,7 +23,6 @@ socket.on(MSG.RESA_LIST, (d) => { state.resas = d.reservations })
 
 socket.on('connect', async () => {
   socket.emit(MSG.JOIN, { role: 'reception' })
-  socket.emit(MSG.JOIN, { role: 'cuisine' })
   await wait(300)
   const items = state.tables.flatMap((t) => t.items.map((i) => ({ ...i, tableId: t.id })))
 
