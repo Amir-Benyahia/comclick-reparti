@@ -2,7 +2,7 @@
 // Gardés en mémoire comme le reste : ils disparaissent si on relance le serveur.
 import {
   TABLES, MAX_GUESTS, MEAL_DURATION, SERVICES, PLACEMENTS,
-  tablesNeeded, tablesInZone, toMinutes, nextDays, dateKey, overlaps,
+  tablesNeeded, tablesInZone, toMinutes, nextDays, dateKey, overlaps, TABLE_ORDER, waiterFor,
 } from '../shared/booking.js'
 
 export const accounts = {} // deviceId -> { deviceId, name, phone, email }
