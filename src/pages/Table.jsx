@@ -6,6 +6,7 @@ import { useParams } from 'react-router-dom'
 import { socket, useJoin, useMessage } from '../socket.js'
 import { MSG } from '../../shared/messages.js'
 import { canValidate } from '../../shared/rules.js'
+import { CATEGORIES, findDish } from '../../shared/menu.js'
 import ConnectionBadge from '../components/ConnectionBadge.jsx'
 import SeatZone from '../components/SeatZone.jsx'
 
@@ -15,8 +16,17 @@ export default function Table() {
   const [table, setTable] = useState(null)
   const [ip, setIp] = useState(location.hostname)
   const [justSent, setJustSent] = useState(false)
+  // Le client peut rouvrir les zones depuis le mode repas pour recommander.
+  const [reopened, setReopened] = useState(false)
 
   useMessage(MSG.TABLE_STATE, setTable)
+
+  // Sans nouveau plat choisi, les zones se referment toutes seules au bout de 45 s.
+  useEffect(() => {
+    if (!reopened) return
+    const timer = setTimeout(() => setReopened(false), 45000)
+    return () => clearTimeout(timer)
+  }, [reopened])
 
   // On demande l'IP du PC au serveur pour que les QR marchent depuis un téléphone.
   useEffect(() => {
@@ -64,6 +74,25 @@ export default function Table() {
   const orderWaiting = table.items.some((item) =>
     item.status === 'envoye' || item.status === 'preparation'
   )
+
+  // Mode repas : la commande est partie et personne ne choisit de plat.
+  // La table se vide et ne garde que l'appel du serveur, et elle annonce chaque vague
+  // (entrées, plats, desserts) quand la cuisine l'a terminée.
+  const mealMode = !roundOpen && !justSent && !reopened && table.items.length > 0
+
+  if (mealMode) {
+    const call = () => socket.emit(MSG.ASSIST_REQUEST, { tableId })
+    return (
+      <MealMode
+        tableId={tableId}
+        items={table.items}
+        assistance={!!table.assistance}
+        connected={connected}
+        onCall={call}
+        onReopen={() => setReopened(true)}
+      />
+    )
+  }
 
   // Un QR par place : il contient le numéro de place, donc le téléphone
   // se lie directement à la zone qui est devant le client.
@@ -151,6 +180,75 @@ function MedallionHalf({ flipped, children }) {
   return (
     <div className={'medallion-half' + (flipped ? ' flipped' : '')} aria-hidden={flipped ? 'true' : undefined}>
       {children}
+    </div>
+  )
+}
+
+// Les vagues du repas, dans l'ordre de la carte (f : féminin, pour l'accord de « prêt »).
+const WAVES = {
+  Entrées: { name: 'entrées', f: true },
+  Plats: { name: 'plats', f: false },
+  Desserts: { name: 'desserts', f: false },
+  Boissons: { name: 'boissons', f: true },
+}
+
+// « Vos entrées sont prêtes », « Vos plats et vos desserts sont prêts »…
+function waveTitle(categories) {
+  const waves = categories.map((c) => WAVES[c] ?? { name: c.toLowerCase(), f: false })
+  const names = waves.map((w, i) => (i === 0 ? 'Vos ' : 'vos ') + w.name).join(' et ')
+  return names + (waves.every((w) => w.f) ? ' sont prêtes' : ' sont prêts')
+}
+
+// La table en mode repas : neutre, lisible des deux côtés, avec seulement l'appel du serveur.
+function MealMode({ tableId, items, assistance, connected, onCall, onReopen }) {
+  const categoryOf = (it) => findDish(it.dishId)?.category
+  // Une vague est prête quand un de ses plats attend d'être servi.
+  const readyWaves = CATEGORIES.filter((c) => items.some((it) => categoryOf(it) === c && it.status === 'pret'))
+  const cooking = items.some((it) => it.status === 'envoye' || it.status === 'preparation')
+
+  let title = 'Bon appétit'
+  let caption = 'Appelez le serveur si besoin.'
+  let tone = 'calm'
+  if (readyWaves.length > 0) {
+    title = waveTitle(readyWaves)
+    caption = 'Le serveur arrive.'
+    tone = 'ready'
+  } else if (cooking) {
+    const next = CATEGORIES.find((c) => items.some((it) => categoryOf(it) === c && (it.status === 'envoye' || it.status === 'preparation')))
+    title = next ? 'Vos ' + (WAVES[next]?.name ?? next.toLowerCase()) + ' en cuisine' : 'En cuisine'
+    caption = 'La table vous prévient dès que c\'est prêt.'
+    tone = 'cook'
+  }
+
+  // Une moitié de la table : la même chose pour chaque côté.
+  const side = (flipped) => (
+    <div className={'meal-side' + (flipped ? ' flipped' : '')} aria-hidden={flipped ? 'true' : undefined}>
+      <button className="meal-call" disabled={!connected || assistance} onClick={onCall}>
+        {assistance ? 'Serveur appelé' : 'Appeler le serveur'}
+      </button>
+      <button className="meal-reopen" onClick={onReopen}>Commander autre chose</button>
+    </div>
+  )
+
+  return (
+    <div className={'tabletop meal-mode ' + tone}>
+      <ConnectionBadge connected={connected} />
+      {side(true)}
+      <div className="meal-center" role="status" aria-live="polite">
+        <div className={'table-order-medallion two-way meal-medallion' + (tone === 'ready' ? ' table-order-medallion-ready' : '')}>
+          <MedallionHalf flipped>
+            <strong>{title}</strong>
+            <span className="table-medallion-caption">{caption}</span>
+          </MedallionHalf>
+          <span className="table-medallion-icon" aria-hidden="true">{tone === 'ready' ? '✦' : tone === 'cook' ? '♨' : '❧'}</span>
+          <MedallionHalf>
+            <strong>{title}</strong>
+            <span className="table-medallion-caption">{caption}</span>
+          </MedallionHalf>
+        </div>
+        <p className="meal-table">Table {tableId} · COMCLICK</p>
+      </div>
+      {side(false)}
     </div>
   )
 }

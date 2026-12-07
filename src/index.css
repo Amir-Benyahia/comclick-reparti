@@ -790,3 +790,23 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
 .phone-toast { position: fixed; left: 50%; transform: translateX(-50%); top: 62px; z-index: 20; background: #452c20; color: #fffaf3;
   padding: 10px 16px; border-radius: 999px; font-size: .85rem; white-space: nowrap; animation: appear .25s ease-out; box-shadow: 0 8px 22px #2b1a1133; }
 .phone-toast.alert { background: var(--ph-red); white-space: normal; text-align: center; width: min(360px, calc(100% - 32px)); border-radius: 12px; }
+
+/* ---------- Table en mode repas : neutre entre les vagues ---------- */
+.tabletop.meal-mode { display: grid; grid-template-rows: 1fr auto 1fr; place-items: center; }
+.meal-side { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.meal-side.flipped { transform: rotate(180deg); }
+.tabletop .meal-call { font-size: 1.25rem; padding: 18px 40px; border-radius: 999px; min-height: 64px; }
+.tabletop .meal-reopen { background: transparent; color: #8a6b55; border: 0; font-weight: 500; font-size: .9rem;
+  text-decoration: underline; text-underline-offset: 3px; padding: 6px 10px; }
+.tabletop .meal-reopen:not(:disabled):hover { background: transparent; color: #6e4937; }
+.meal-center { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.tabletop .table-order-medallion.meal-medallion { width: clamp(240px, 26vw, 320px); min-height: clamp(240px, 26vw, 320px); }
+.tabletop .meal-medallion strong { font-size: clamp(1rem, 1.6vw, 1.3rem); }
+.tabletop .meal-medallion .table-medallion-caption { font-size: clamp(.75rem, 1vw, .9rem); }
+.meal-table { margin: 0; font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; color: #9a7f69; }
+/* Une vague prête : le médaillon pulse doucement pour attirer l'oeil. */
+.tabletop.meal-mode.ready .meal-medallion { animation: wave-ready 1.8s ease-in-out infinite; }
+@keyframes wave-ready {
+  0%, 100% { box-shadow: 0 0 0 0 #7a8b5755, inset 0 0 0 7px #f1f3e7, inset 0 0 0 8px #b4c39f; }
+  50% { box-shadow: 0 0 0 22px #7a8b5700, inset 0 0 0 7px #f1f3e7, inset 0 0 0 8px #b4c39f; }
+}
