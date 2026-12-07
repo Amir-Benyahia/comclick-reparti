@@ -18,6 +18,8 @@ export const MSG = {
   EDIT_CANCEL: 'edit:cancel', // le client abandonne la modification : { tableId, seat }
   EDIT_REQUEST: 'edit:request', // le téléphone envoie la modification : { tableId, clientId, itemId, mods }
   EDIT_ANSWER: 'edit:answer', // la cuisine accepte ou refuse : { tableId, itemId, accepted }
+  EDIT_PROPOSE: 'edit:propose', // la cuisine propose une alternative : { tableId, itemId, proposal }
+  EDIT_PROPOSAL_ANSWER: 'edit:proposal:answer', // le client accepte ou refuse : { tableId, clientId, itemId, accepted }
 
   // appli téléphone & réception, hors du restaurant / accueil
   ACCOUNT_SET: 'account:set', // le client crée ou met à jour son compte : { name, phone, email }
