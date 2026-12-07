@@ -846,3 +846,8 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
 /* Nombre de portions regroupées et places concernées. */
 .kitchen-station-place { min-width: 46px; }
 .kitchen-station-seats { color: #80634d; font-weight: 600; }
+
+/* Détails individuels lorsque plusieurs portions sont regroupées. */
+.kitchen-station-portion { margin-top: 8px; padding: 8px 11px; border-left: 2px solid #d5bba0; background: #f8efe3; border-radius: 0 6px 6px 0; }
+.kitchen-station-portion > strong { color: #765039; font-size: .79rem; }
+.kitchen-station-portion p { margin: 4px 0 0; }
