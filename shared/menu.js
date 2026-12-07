@@ -1,31 +1,55 @@
 // La carte, utilisée par le serveur et par les écrans.
 // ingredients : ce que le client peut retirer depuis son téléphone.
 // cuissons : seulement pour les plats où on peut choisir la cuisson.
-export const CATEGORIES = ['Entrées', 'Plats', 'Desserts']
+// contient : ce qu'il y a dans le plat pour les régimes et allergies.
+//   la valeur dit quel ingrédient l'apporte (on peut le retirer), null = dans la base du plat.
+export const CATEGORIES = ['Entrées', 'Plats', 'Desserts', 'Boissons']
 
 export const MENU = [
   { id: 'burrata', category: 'Entrées', name: 'Burrata et tomates anciennes', price: 14,
-    ingredients: ['Tomates anciennes', 'Basilic', 'Huile d\'olive', 'Pignons de pin'] },
+    ingredients: ['Tomates anciennes', 'Basilic', 'Huile d\'olive', 'Pignons de pin'],
+    contient: { lactose: null, 'fruits à coque': ['Pignons de pin'] } },
   { id: 'veloute', category: 'Entrées', name: 'Velouté de potimarron', price: 11,
-    ingredients: ['Crème fraîche', 'Noisettes torréfiées', 'Ciboulette'] },
+    ingredients: ['Crème fraîche', 'Noisettes torréfiées', 'Ciboulette'],
+    contient: { lactose: ['Crème fraîche'], 'fruits à coque': ['Noisettes torréfiées'] } },
   { id: 'tartare', category: 'Entrées', name: 'Tartare de saumon', price: 16,
-    ingredients: ['Avocat', 'Citron vert', 'Sésame', 'Oignon rouge'] },
+    ingredients: ['Avocat', 'Citron vert', 'Sésame', 'Oignon rouge'],
+    contient: { poisson: null, sésame: ['Sésame'] } },
 
   { id: 'boeuf', category: 'Plats', name: 'Filet de bœuf, sauce au poivre', price: 34,
     cuissons: ['Bleu', 'Saignant', 'À point', 'Bien cuit'],
-    ingredients: ['Sauce au poivre', 'Purée maison', 'Champignons'] },
+    ingredients: ['Sauce au poivre', 'Purée maison', 'Champignons'],
+    contient: { viande: null, lactose: ['Purée maison'] } },
   { id: 'bar', category: 'Plats', name: 'Bar rôti, beurre blanc', price: 28,
     cuissons: ['Nacré', 'À point'],
-    ingredients: ['Beurre blanc', 'Fenouil confit', 'Câpres'] },
+    ingredients: ['Beurre blanc', 'Fenouil confit', 'Câpres'],
+    contient: { poisson: null, lactose: ['Beurre blanc'] } },
   { id: 'risotto', category: 'Plats', name: 'Risotto aux cèpes', price: 24,
-    ingredients: ['Parmesan', 'Crème', 'Persil'] },
+    ingredients: ['Parmesan', 'Crème', 'Persil'],
+    contient: { lactose: ['Parmesan', 'Crème'] } },
 
   { id: 'fondant', category: 'Desserts', name: 'Fondant au chocolat', price: 10,
-    ingredients: ['Glace vanille', 'Noisettes', 'Chantilly'] },
+    ingredients: ['Glace vanille', 'Noisettes', 'Chantilly'],
+    contient: { gluten: null, œuf: null, lactose: ['Glace vanille', 'Chantilly'], 'fruits à coque': ['Noisettes'] } },
   { id: 'tarte', category: 'Desserts', name: 'Tarte au citron meringuée', price: 9,
-    ingredients: ['Meringue', 'Zestes de citron vert'] },
+    ingredients: ['Meringue', 'Zestes de citron vert'],
+    contient: { gluten: null, œuf: null, lactose: null } },
   { id: 'pavlova', category: 'Desserts', name: 'Pavlova aux fruits rouges', price: 11,
-    ingredients: ['Chantilly', 'Coulis de framboise', 'Menthe'] },
+    ingredients: ['Chantilly', 'Coulis de framboise', 'Menthe'],
+    contient: { œuf: null, lactose: ['Chantilly'] } },
+
+  { id: 'citronnade', category: 'Boissons', name: 'Citronnade maison', price: 6,
+    ingredients: ['Menthe', 'Sucre de canne', 'Glaçons'],
+    contient: {} },
+  { id: 'eau', category: 'Boissons', name: 'Eau minérale, 75 cl', price: 5,
+    ingredients: ['Glaçons', 'Rondelle de citron'],
+    contient: {} },
+  { id: 'vin', category: 'Boissons', name: 'Verre de vin rouge', price: 9,
+    ingredients: [],
+    contient: { alcool: null } },
+  { id: 'cafe', category: 'Boissons', name: 'Café gourmand', price: 8,
+    ingredients: ['Mignardises', 'Sucre'],
+    contient: { gluten: ['Mignardises'], lactose: ['Mignardises'] } },
 ]
 
 export function findDish(id) {
@@ -43,4 +67,46 @@ export function modsSummary(mods) {
   for (const r of mods.removed ?? []) parts.push('sans ' + r.toLowerCase())
   if (mods.note) parts.push('« ' + mods.note + ' »')
   return parts.join(' · ')
+}
+
+// Ce que chaque régime ne peut pas manger.
+const DIET_RULES = {
+  Halal: ['viande', 'alcool'],
+  Casher: ['viande', 'alcool'],
+  Végétarien: ['viande', 'poisson'],
+  Vegan: ['viande', 'poisson', 'lactose', 'œuf'],
+  'Sans gluten': ['gluten'],
+  'Sans lactose': ['lactose'],
+}
+
+// Les mots qu'un client peut taper dans ses allergies, rangés par catégorie.
+const ALLERGY_WORDS = {
+  lactose: ['lait', 'lactose', 'laitier', 'creme', 'beurre', 'fromage'],
+  'fruits à coque': ['noix', 'noisette', 'amande', 'pignon', 'fruits a coque', 'fruit a coque', 'arachide', 'cacahuete'],
+  gluten: ['gluten', 'ble', 'farine'],
+  œuf: ['oeuf', 'œuf', 'oeufs'],
+  poisson: ['poisson', 'saumon', 'bar'],
+  sésame: ['sesame'],
+  alcool: ['alcool', 'vin'],
+}
+
+const plain = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace('œ', 'oe')
+
+// Les problèmes d'un plat pour ce client. Un ingrédient déjà retiré ne compte plus.
+// Renvoie une liste de { tag, raison, aRetirer } : aRetirer est vide si on ne peut rien y faire.
+export function dishWarnings(dish, diets = [], allergies = '', removed = []) {
+  const words = plain(allergies).split(/[,;/]| et /).map((w) => w.trim()).filter((w) => w.length > 2)
+  const warnings = []
+  for (const [tag, from] of Object.entries(dish.contient ?? {})) {
+    const left = from ? from.filter((ing) => !removed.includes(ing)) : null
+    if (from && left.length === 0) continue
+    const why = []
+    for (const d of diets) if (DIET_RULES[d]?.includes(tag)) why.push(d)
+    const known = ALLERGY_WORDS[tag] ?? [plain(tag)]
+    const hit = words.some((w) => known.some((k) => w.includes(k) || k.includes(w))
+      || (from ?? []).some((ing) => plain(ing).includes(w)))
+    if (hit) why.push('allergie')
+    if (why.length > 0) warnings.push({ tag, raison: why.join(', '), aRetirer: left ?? [] })
+  }
+  return warnings
 }
