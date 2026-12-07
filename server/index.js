@@ -559,32 +559,37 @@ io.on('connection', (socket) => {
     sendTable(tableId)
   })
 
-  // Si le chef ne peut pas satisfaire le commentaire, il propose une autre solution.
-  socket.on(MSG.EDIT_PROPOSE, ({ tableId, itemId, proposal }) => {
+  // Une proposition est toujours un vrai plat du menu, de la même catégorie.
+  socket.on(MSG.EDIT_PROPOSE, ({ tableId, itemId, dishId }) => {
     const table = tables[tableId]
     const item = table?.items.find((i) => i.id === itemId)
-    const text = typeof proposal === 'string' ? proposal.trim().slice(0, 120) : ''
-    if (!table?.open || item?.status !== 'choisi' || item.request?.status !== 'en_attente' || !text) return
+    const currentDish = item && findDish(item.dishId)
+    const alternative = findDish(dishId)
+    if (!socket.rooms.has('cuisine') || !table?.open || item?.status !== 'choisi'
+      || item.request?.status !== 'en_attente' || !alternative || !currentDish
+      || alternative.id === currentDish.id || alternative.category !== currentDish.category) return
     item.request.status = 'alternative'
-    item.request.proposal = text
+    item.request.proposalDishId = alternative.id
     item.request.deadline = null
     sendTable(tableId)
   })
 
-  // Le client choisit lui-même : aucun remplacement n'est appliqué sans son accord.
+  // Le client accepte un changement de plat et de prix, ou conserve son plat initial.
   socket.on(MSG.EDIT_PROPOSAL_ANSWER, ({ tableId, clientId, itemId, accepted }) => {
     const table = tables[tableId]
     const client = table?.clients.find((c) => c.clientId === clientId)
     const item = table?.items.find((i) => i.id === itemId)
+    const alternative = item && findDish(item.request?.proposalDishId)
     if (!table?.open || !client || !item || item.seat !== client.seat || item.status !== 'choisi'
-      || item.request?.status !== 'alternative') return
+      || item.request?.status !== 'alternative' || !alternative) return
     if (accepted === true) {
-      const proposed = item.request.mods ?? {}
-      item.mods = { ...proposed, note: item.request.proposal }
+      item.dishId = alternative.id
+      item.mods = null
       item.request.status = 'acceptee'
     } else {
       item.request.status = 'refusee'
     }
+    client.validated = false
     sendTable(tableId)
   })
 
