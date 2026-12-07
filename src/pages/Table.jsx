@@ -189,7 +189,6 @@ const WAVES = {
   Entrées: { name: 'entrées', f: true },
   Plats: { name: 'plats', f: false },
   Desserts: { name: 'desserts', f: false },
-  Boissons: { name: 'boissons', f: true },
 }
 
 // « Vos entrées sont prêtes », « Vos plats et vos desserts sont prêts »…
@@ -206,10 +205,19 @@ function MealMode({ tableId, items, assistance, connected, onCall, onReopen }) {
   const readyWaves = CATEGORIES.filter((c) => items.some((it) => categoryOf(it) === c && it.status === 'pret'))
   const cooking = items.some((it) => it.status === 'envoye' || it.status === 'preparation')
 
+  // Le repas est fini quand tout est servi et que les desserts sont passés :
+  // la table attend que le serveur la libère.
+  const finished = items.every((it) => it.status === 'servi')
+    && items.some((it) => categoryOf(it) === 'Desserts')
+
   let title = 'Bon appétit'
   let caption = 'Appelez le serveur si besoin.'
   let tone = 'calm'
-  if (readyWaves.length > 0) {
+  if (finished) {
+    title = 'Merci pour votre visite'
+    caption = 'Le serveur va libérer la table.'
+    tone = 'done'
+  } else if (readyWaves.length > 0) {
     title = waveTitle(readyWaves)
     caption = 'Le serveur arrive.'
     tone = 'ready'
@@ -226,7 +234,7 @@ function MealMode({ tableId, items, assistance, connected, onCall, onReopen }) {
       <button className="meal-call" disabled={!connected || assistance} onClick={onCall}>
         {assistance ? 'Serveur appelé' : 'Appeler le serveur'}
       </button>
-      <button className="meal-reopen" onClick={onReopen}>Commander autre chose</button>
+      {!finished && <button className="meal-reopen" onClick={onReopen}>Commander autre chose</button>}
     </div>
   )
 
@@ -240,7 +248,7 @@ function MealMode({ tableId, items, assistance, connected, onCall, onReopen }) {
             <strong>{title}</strong>
             <span className="table-medallion-caption">{caption}</span>
           </MedallionHalf>
-          <span className="table-medallion-icon" aria-hidden="true">{tone === 'ready' ? '✦' : tone === 'cook' ? '♨' : '❧'}</span>
+          <span className="table-medallion-icon" aria-hidden="true">{tone === 'ready' ? '✦' : tone === 'cook' ? '♨' : tone === 'done' ? '✓' : '❧'}</span>
           <MedallionHalf>
             <strong>{title}</strong>
             <span className="table-medallion-caption">{caption}</span>

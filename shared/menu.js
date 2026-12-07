@@ -3,7 +3,7 @@
 // cuissons : seulement pour les plats où on peut choisir la cuisson.
 // contient : ce qu'il y a dans le plat pour les régimes et allergies.
 //   la valeur dit quel ingrédient l'apporte (on peut le retirer), null = dans la base du plat.
-export const CATEGORIES = ['Entrées', 'Plats', 'Desserts', 'Boissons']
+export const CATEGORIES = ['Entrées', 'Plats', 'Desserts']
 
 export const MENU = [
   { id: 'burrata', category: 'Entrées', name: 'Burrata et tomates anciennes', price: 14,
@@ -37,19 +37,6 @@ export const MENU = [
   { id: 'pavlova', category: 'Desserts', name: 'Pavlova aux fruits rouges', price: 11,
     ingredients: ['Chantilly', 'Coulis de framboise', 'Menthe'],
     contient: { œuf: null, lactose: ['Chantilly'] } },
-
-  { id: 'citronnade', category: 'Boissons', name: 'Citronnade maison', price: 6,
-    ingredients: ['Menthe', 'Sucre de canne', 'Glaçons'],
-    contient: {} },
-  { id: 'eau', category: 'Boissons', name: 'Eau minérale, 75 cl', price: 5,
-    ingredients: ['Glaçons', 'Rondelle de citron'],
-    contient: {} },
-  { id: 'vin', category: 'Boissons', name: 'Verre de vin rouge', price: 9,
-    ingredients: [],
-    contient: { alcool: null } },
-  { id: 'cafe', category: 'Boissons', name: 'Café gourmand', price: 8,
-    ingredients: ['Mignardises', 'Sucre'],
-    contient: { gluten: ['Mignardises'], lactose: ['Mignardises'] } },
 ]
 
 export function findDish(id) {
