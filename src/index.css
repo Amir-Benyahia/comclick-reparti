@@ -820,3 +820,7 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
 .phone-toast { position: fixed; left: 50%; transform: translateX(-50%); top: 62px; z-index: 20; background: #452c20; color: #fffaf3;
   padding: 10px 16px; border-radius: 999px; font-size: .85rem; white-space: nowrap; animation: appear .25s ease-out; box-shadow: 0 8px 22px #2b1a1133; }
 .phone-toast.alert { background: var(--ph-red); white-space: normal; text-align: center; width: min(360px, calc(100% - 32px)); border-radius: 12px; }
+
+/* Nombre de portions regroupées et places concernées. */
+.kitchen-station-place { min-width: 46px; }
+.kitchen-station-seats { color: #80634d; font-weight: 600; }
