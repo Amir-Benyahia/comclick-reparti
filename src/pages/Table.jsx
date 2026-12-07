@@ -130,7 +130,11 @@ export default function Table() {
           <button disabled={!connected || !!table.assistance} onClick={() => socket.emit(MSG.ASSIST_REQUEST, { tableId })}>
             {table.assistance ? "Serveur appelé" : "Appeler le serveur"}
           </button>
-          COMCLICK
+          {/* Le logo est écrit deux fois pour être lu des deux côtés de la table. */}
+          <span className="logo-two-way">
+            <span className="flipped" aria-hidden="true">COMCLICK</span>
+            <span>COMCLICK</span>
+          </span>
           <ConnectionBadge connected={connected} />
         </div>
       </div>

@@ -694,3 +694,9 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
   .kitchen-station-decision > span { text-align:left; }
   .kitchen-station-header { align-items:flex-start; }
 }
+
+/* Logo COMCLICK lisible des deux côtés : une version retournée au-dessus de l'autre. */
+.tabletop .center-logo { display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex-wrap: wrap; }
+.tabletop .logo-two-way { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15;
+  padding: 6px 4px 6px 10px; border-top: 1px solid #d7c1a5; border-bottom: 1px solid #d7c1a5; }
+.tabletop .logo-two-way .flipped { transform: rotate(180deg); padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid #e3d0b9; }
