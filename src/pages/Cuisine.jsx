@@ -14,22 +14,15 @@ const STATIONS = [
   { slug: 'desserts', name: 'Desserts' },
 ]
 
-// Regroupe seulement les préparations identiques : un commentaire, une allergie ou
-// un statut différent donne une ligne séparée pour ne rien perdre d'important.
+// Une ligne par plat et par statut, toutes places confondues.
+// Les demandes encore à valider restent individuelles ; les précisions par
+// portion (cuisson, ingrédients, allergie) sont affichées sous le groupe.
 function groupItems(table) {
   const groups = new Map()
   for (const item of table.items) {
-    const client = (table.clients ?? []).find((c) => c.seat === item.seat)
-    const request = item.request
-    const special = ['en_attente', 'alternative'].includes(request?.status)
-    const key = special
-      ? 'demande:' + item.id
-      : JSON.stringify([
-          item.dishId, item.status, modsSummary(item.mods),
-          (client?.allergies ?? '').trim().toLowerCase(),
-          [...(client?.diets ?? [])].sort().join('|'),
-        ])
-    if (!groups.has(key)) groups.set(key, { key, items: [], first: item, client })
+    const special = ['en_attente', 'alternative'].includes(item.request?.status)
+    const key = special ? 'demande:' + item.id : JSON.stringify([item.dishId, item.status])
+    if (!groups.has(key)) groups.set(key, { key, items: [], first: item })
     groups.get(key).items.push(item)
   }
   return [...groups.values()].sort((a, b) => {
@@ -116,11 +109,9 @@ export default function Cuisine() {
               {groupItems(table).map((group) => {
                 const item = group.first
                 const dish = findDish(item.dishId)
-                const client = group.client
                 const request = item.request
                 const pending = request?.status === 'en_attente'
                 const note = request?.mods?.note?.trim()
-                const acceptedMods = modsSummary(item.mods)
                 const requestedMods = pending ? modsSummary(request.mods) : ''
                 const seats = [...new Set(group.items.map((it) => it.seat))].sort((a, b) => a - b)
                 const count = group.items.length
@@ -133,12 +124,22 @@ export default function Cuisine() {
                     <div className="kitchen-station-info">
                       <strong>{dish?.name ?? 'Plat inconnu'}</strong>
                       {count > 1 && <p className="kitchen-station-seats">Places : {seats.map((seat) => `P${seat}`).join(', ')}{seats.length < count ? ` · ${count} portions` : ''}</p>}
-                      {acceptedMods && <p className="kitchen-station-mod">Modification : {acceptedMods}</p>}
+                      {group.items.map((portion) => {
+                        const client = (table.clients ?? []).find((c) => c.seat === portion.seat)
+                        const mods = modsSummary(portion.mods)
+                        const hasDetails = mods || client?.allergies || client?.diets?.length
+                        return hasDetails && (
+                          <div className="kitchen-station-portion" key={portion.id}>
+                            <strong>P{portion.seat}</strong>
+                            {mods && <p className="kitchen-station-mod">Modification : {mods}</p>}
+                            {!!client?.allergies && <p className="kitchen-station-allergy">⚠ Allergie : {client.allergies}</p>}
+                            {!!client?.diets?.length && <p className="kitchen-station-diet">Régime : {client.diets.join(', ')}</p>}
+                          </div>
+                        )
+                      })}
                       {pending && <p className="kitchen-station-mod">Demande : {requestedMods}</p>}
                       {pending && request.deadline && <Countdown deadline={request.deadline} label="Répondre avant" />}
                       {request?.status === 'alternative' && <p className="kitchen-station-mod">Alternative proposée : {findDish(request.proposalDishId)?.name ?? 'Plat'} · En attente du client</p>}
-                      {!!client?.allergies && <p className="kitchen-station-allergy">⚠ Allergie : {client.allergies}</p>}
-                      {!!client?.diets?.length && <p className="kitchen-station-diet">Régime : {client.diets.join(', ')}</p>}
                       {request?.status === 'refusee' && <p className="kitchen-station-rejected">Demande refusée</p>}
                     </div>
                     <div className="kitchen-station-action">
