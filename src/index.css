@@ -663,3 +663,10 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
 .phone-proposal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .phone-proposal-actions button { min-height: 42px; background: #647d4e; color: #fff; }
 .phone-proposal-actions button.ghost { border: 1px solid #748867; background: transparent; color: #385832; }
+
+/* Alternatives proposées en un clic à partir de la carte. */
+.kitchen-menu-alternatives { display:flex; flex-direction:column; gap:7px; width:min(340px,100%); }
+.kitchen-menu-alternatives > strong { color:#78523a; font-size:.8rem; }
+.kitchen-menu-alternatives > button { text-align:left; background:#f2e7d8; color:#5f3b2c; border:1px solid #d6b69a; border-radius:7px; padding:11px 12px; min-height:44px; font-size:.88rem; font-weight:600; }
+.kitchen-menu-alternatives > button:hover:not(:disabled) { background:#e9d8c3; }
+.kitchen-menu-alternatives > span { color:#795b47; font-size:.82rem; }
