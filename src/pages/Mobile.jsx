@@ -123,6 +123,16 @@ export default function Mobile() {
                     <ItemStatus status={it.status} />
                   </div>
                   <RequestStatus item={it} />
+                  {it.request?.status === 'alternative' && (
+                    <div className="phone-proposal" role="status">
+                      <strong>Le chef propose : {it.request.proposal}</strong>
+                      <p>Cette modification vous convient-elle ?</p>
+                      <div className="phone-proposal-actions">
+                        <button disabled={!connected} onClick={() => socket.emit(MSG.EDIT_PROPOSAL_ANSWER, { tableId, clientId, itemId: it.id, accepted: true })}>Accepter</button>
+                        <button className="ghost" disabled={!connected} onClick={() => socket.emit(MSG.EDIT_PROPOSAL_ANSWER, { tableId, clientId, itemId: it.id, accepted: false })}>Refuser</button>
+                      </div>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
