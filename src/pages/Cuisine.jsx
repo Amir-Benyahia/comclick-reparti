@@ -127,7 +127,7 @@ export default function Cuisine() {
                       {group.items.map((portion) => {
                         const client = (table.clients ?? []).find((c) => c.seat === portion.seat)
                         const mods = modsSummary(portion.mods)
-                        const hasDetails = mods || client?.allergies || client?.diets?.length
+                        const hasDetails = Boolean(mods || client?.allergies || client?.diets?.length)
                         return hasDetails && (
                           <div className="kitchen-station-portion" key={portion.id}>
                             <strong>P{portion.seat}</strong>
