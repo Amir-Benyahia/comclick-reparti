@@ -771,3 +771,78 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
   0%, 100% { box-shadow: 0 0 0 0 #7a8b5755, inset 0 0 0 7px #f1f3e7, inset 0 0 0 8px #b4c39f; }
   50% { box-shadow: 0 0 0 22px #7a8b5700, inset 0 0 0 7px #f1f3e7, inset 0 0 0 8px #b4c39f; }
 }
+
+/* Cuisine : interfaces distinctes pour les entrées, plats et desserts. */
+.kitchen-station-page { max-width: 1240px; color: #443126; padding-top: 40px; }
+.kitchen-station-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; padding: 18px 0 25px; margin-bottom: 20px; border-bottom: 1px solid #d9c4aa; }
+.kitchen-station-header h1 { font-family: Georgia, serif; color: #593829; font-size: clamp(2.2rem,4vw,3.8rem); margin: 10px 0 0; }
+.kitchen-station-back { color: #a45b3a; text-decoration: none; font-weight: 700; letter-spacing: .1em; }
+.kitchen-station-count { color: #826956; font-size: .9rem; }
+.kitchen-station-choices { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
+.kitchen-station-choice { display:flex; align-items:center; justify-content:space-between; padding: 36px 22px; background:#fffaf3; border: 1px solid #ddc4ab; border-radius: 12px; font-family: Georgia,serif; font-size: clamp(1.5rem,2.4vw,2.4rem); color:#70432d; text-decoration:none; }
+.kitchen-station-choice:hover { border-color:#a45b3a; }
+.kitchen-station-tickets { display:grid; gap:16px; }
+.kitchen-station-ticket { background:#fffaf4; border:1px solid #ddc7b1; border-radius:13px; overflow:hidden; }
+.kitchen-station-ticket > h2 { font-family:Georgia,serif; background:#efe1d0; color:#543729; font-size:1.55rem; margin:0; padding:13px 20px; border-bottom:1px solid #ddc7b1; }
+.kitchen-station-items { padding:0 20px; }
+.kitchen-station-item { display:grid; grid-template-columns:46px minmax(0,1fr) auto; align-items:center; gap:16px; padding:16px 0; border-bottom:1px solid #e8dacb; }
+.kitchen-station-item:last-child { border-bottom:0; }
+.kitchen-station-place { border-radius:8px; background:#f0e2d1; color:#6e4930; padding:9px 5px; text-align:center; font-weight:700; }
+.kitchen-station-info { min-width:0; }
+.kitchen-station-info > strong { color:#3e3028; font-size:1.06rem; }
+.kitchen-station-info p { margin:6px 0 0; font-size:.86rem; }
+.kitchen-station-mod { color:#826045; }
+.kitchen-station-allergy { display:table; color:#9c312b; background:#fbe2dd; border-left:3px solid #b64137; border-radius:5px; padding:5px 8px; font-weight:700; }
+.kitchen-station-diet { color:#675947; }
+.kitchen-station-rejected { color:#9b4036; }
+.kitchen-station-action { display:flex; justify-content:flex-end; align-items:center; min-width:110px; }
+.kitchen-station-action > button,.kitchen-station-decision button { background:#627c4d; color:#fff; border:0; border-radius:7px; padding:11px 18px; min-height:42px; }
+.kitchen-station-action .status { background:#e2edda; color:#406331; font-weight:700; }
+.kitchen-station-decision { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:7px; max-width:320px; }
+.kitchen-station-decision > span { flex-basis:100%; text-align:right; color:#966038; font-size:.75rem; font-weight:700; }
+.kitchen-station-decision .kitchen-refuse { background:#a6473e; }
+.kitchen-station-pending { color:#94704f; font-size:.84rem; }
+.kitchen-station-empty { background:#fffaf4; color:#79634e; padding:25px; }
+@media (max-width:640px) {
+  .kitchen-station-choices { grid-template-columns:1fr; }
+  .kitchen-station-item { grid-template-columns:34px minmax(0,1fr); gap:8px; }
+  .kitchen-station-action { grid-column:2; justify-content:flex-start; }
+  .kitchen-station-decision { justify-content:flex-start; }
+  .kitchen-station-decision > span { text-align:left; }
+  .kitchen-station-header { align-items:flex-start; }
+}
+
+/* Proposition du chef et confirmation client. */
+.kitchen-station-decision input {
+  flex: 1 1 100%;
+  min-width: 190px;
+  padding: 11px 12px;
+  border: 1px solid #d5bba0;
+  border-radius: 7px;
+  background: #fffdf9;
+  color: #4b352a;
+  font: inherit;
+}
+.kitchen-station-info .countdown { margin-top: 9px; max-width: 260px; }
+.kitchen-station-info .countdown-text { color: #946138; }
+.kitchen-station-info .countdown-bar { background: #f0dfc8; }
+.kitchen-station-info .countdown-bar div { background: #b26e44; }
+.kitchen-station-sent { margin: 0; padding: 9px 20px; color: #3e6739; background: #e6efdf; font-size: .85rem; font-weight: 700; }
+.phone-proposal { margin-top: 10px; padding: 14px; border: 1px solid #aebd99; border-radius: 9px; background: #e9f0e2; color: #3e5930; }
+.phone-proposal strong { display: block; font-size: .94rem; }
+.phone-proposal p { margin: 8px 0; }
+.phone-proposal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.phone-proposal-actions button { min-height: 42px; background: #647d4e; color: #fff; }
+.phone-proposal-actions button.ghost { border: 1px solid #748867; background: transparent; color: #385832; }
+
+/* Alternatives proposées en un clic à partir de la carte. */
+.kitchen-menu-alternatives { display:flex; flex-direction:column; gap:7px; width:min(340px,100%); }
+.kitchen-menu-alternatives > strong { color:#78523a; font-size:.8rem; }
+.kitchen-menu-alternatives > button { text-align:left; background:#f2e7d8; color:#5f3b2c; border:1px solid #d6b69a; border-radius:7px; padding:11px 12px; min-height:44px; font-size:.88rem; font-weight:600; }
+.kitchen-menu-alternatives > button:hover:not(:disabled) { background:#e9d8c3; }
+.kitchen-menu-alternatives > span { color:#795b47; font-size:.82rem; }
+
+
+/* Nombre de portions regroupées et places concernées. */
+.kitchen-station-place { min-width: 46px; }
+.kitchen-station-seats { color: #80634d; font-weight: 600; }
