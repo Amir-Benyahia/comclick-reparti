@@ -8,9 +8,43 @@ import { isPending } from '../../shared/rules.js'
 import ItemStatus from './ItemStatus.jsx'
 import RequestStatus from './RequestStatus.jsx'
 
-export default function SeatZone({ seat, client, items, flipped, roundOpen, canValidate, qrUrl, actions }) {
+export default function SeatZone({ seat, client, items, flipped, roundOpen, canValidate, qrUrl, seatBill, billingPhase, actions }) {
   const [category, setCategory] = useState(CATEGORIES[0])
   const cls = 'zone' + (flipped ? ' flipped' : '')
+
+  // Pendant la phase d'addition, aucune place ne peut plus commander :
+  // celles avec des plats affichent leur ticket, les autres restent au calme.
+  if (billingPhase) {
+    if (!seatBill?.total) {
+      return (
+        <div className={cls + ' empty'}>
+          <div className="zone-title">Place {seat}</div>
+          <p className="muted small">Aucun plat commandé</p>
+        </div>
+      )
+    }
+    return (
+      <div className={cls + (seatBill.settled ? ' on validated zone-bill-done' : ' on')}>
+        <div className="zone-head">
+          <div className="zone-title">Place {seat}</div>
+          <span className={'chip' + (seatBill.settled ? '' : ' due')}>
+            {seatBill.settled ? `Payé ✓ · ${seatBill.total} €` : `Reste : ${seatBill.remaining} €`}
+          </span>
+        </div>
+        <ul className="zone-bill-dishes">
+          {seatBill.items.map((it) => {
+            const dish = findDish(it.dishId)
+            return (
+              <li key={it.id} className={seatBill.settled || it.paid ? 'paid' : ''}>
+                <span>{dish?.name}</span>
+                <strong>{dish?.price} €{seatBill.settled || it.paid ? ' ✓' : ''}</strong>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    )
+  }
 
   // Place libre : le client touche sa zone pour commencer.
   if (!client) {

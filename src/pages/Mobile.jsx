@@ -9,7 +9,7 @@ import { useParams } from 'react-router-dom'
 import { socket, useJoin, useMessage } from '../socket.js'
 import { MSG } from '../../shared/messages.js'
 import { findDish, modsSummary, dishWarnings, DIETS } from '../../shared/menu.js'
-import { isPending, billOf } from '../../shared/rules.js'
+import { isPending, billOf, canPay } from '../../shared/rules.js'
 import ItemStatus from '../components/ItemStatus.jsx'
 import RequestStatus from '../components/RequestStatus.jsx'
 
@@ -235,7 +235,7 @@ export default function Mobile() {
             </section>
           )}
 
-          {myItems.some((i) => i.status !== 'choisi') && (
+          {canPay(table) && myItems.some((i) => i.status !== 'choisi') && (
             <Bill table={table} seat={seat} me={me} onPay={(scope) => socket.emit(MSG.PAY, { tableId, clientId, scope })} />
           )}
 

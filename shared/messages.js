@@ -40,14 +40,18 @@ export const MSG = {
   WAIT_DECLINE: 'wait:decline', // ou il n'en veut plus : { id }
   TABLE_LINK: 'table:link', // la réception couple deux tables : { tableId, otherId }
   TABLE_UNLINK: 'table:unlink', // et les découple : { tableId }
-  PAY: 'pay', // payer sur le téléphone : { tableId, clientId, scope: 'moi' ou 'table' }
-  REVIEW_ADD: 'review:add', // avis après le repas : { tableId, clientId, stars, comment }
+  BILL_REQUEST: 'bill:request', // la table termine le repas et passe à l'addition : { tableId }
+  PAY: 'pay', // payer : { tableId, clientId?, scope, seats?, itemIds?, amount?, tipAmount? }
+  PAY_CASH_REQUEST: 'pay:cash-request', // appel serveur pour encaisser en espèces : { tableId, amount, label?, seats?, itemIds? }
+  PAY_CASH_CONFIRM: 'pay:cash-confirm', // le serveur confirme l'encaissement espèces : { tableId }
+  REVIEW_ADD: 'review:add', // avis après le repas : { tableId, clientId?, stars, comment, tags? }
 
   TICKET_START: 'ticket:start', // la cuisine commence les plats envoyés d'une table : { tableId }
   TICKET_READY: 'ticket:ready', // la cuisine a fini un plat : { tableId, itemId }
   ASSIST_REQUEST: 'assist:request',
   ASSIST_RESOLVE: 'assist:resolve',
   WAITER_RESERVATIONS: 'waiter:reservations',
+  WAITER_REVIEWS: 'waiter:reviews', // avis clients envoyés au serveur
   WAITER_CONTACTS: 'waiter:contacts',
   WALK_IN: 'resa:walk-in',
   RESA_ARRIVAL: 'resa:arrival',

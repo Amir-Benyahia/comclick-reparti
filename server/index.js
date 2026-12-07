@@ -5,26 +5,27 @@ import { networkInterfaces } from 'node:os'
 import { Server } from 'socket.io'
 import { findDish } from '../shared/menu.js'
 import { MSG, EDIT_DELAY_MS } from '../shared/messages.js'
-import { canSendGroup, canValidate, isPending } from '../shared/rules.js'
+import { canSendGroup, canValidate, isPending, billSummary, canPay, canRequestBill } from '../shared/rules.js'
 import { TABLES, waiterFor, dateKey } from '../shared/booking.js'
 import * as resas from './reservations.js'
 import { restoreAccounts, syncContacts, listContacts } from './contacts.js'
 
 const PORT = Number(process.env.PORT) || 3001
 const SEATS = 4
+const priceOf = (id) => findDish(id)?.price ?? 0
 
 // ---------- L'état ----------
-// Une table : { id, open, clients, items, linked, announced, seatLimit }
+// Une table : { id, open, clients, items, linked, announced, seatLimit, billRequested, equalPaid, tips, cashRequest }
 //   linked    : la table couplée avec elle pour un groupe de 5 à 8, ou null
 //   announced : les régimes donnés à la réservation (privé, pour la cuisine)
 // Un client : { seat, validated, clientId (téléphone lié ou null), diets, allergies, editing, paid }
-// Un plat :   { id, dishId, seat, status, mods, request }
+// Un plat :   { id, dishId, seat, status, mods, request, paid }
 //   status  : choisi -> envoye -> preparation -> pret -> servi
 //   request : la demande de modification { mods, status, deadline }
 //             status : en_attente, acceptee, refusee, expiree
 const tables = {}
 function emptyTable(id, open = false, seatLimit = SEATS) {
-  return { id, open, seatLimit, clients: [], items: [], linked: null, announced: [] }
+  return { id, open, seatLimit, clients: [], items: [], linked: null, announced: [], billRequested: false, equalPaid: 0, tips: 0, cashRequest: null }
 }
 for (let id = 1; id <= TABLES; id++) tables[id] = emptyTable(id)
 restoreAccounts(resas.accounts)
@@ -64,6 +65,7 @@ function publicTable(table) {
     ...table,
     announced: undefined,
     clients: table.clients.map(({ diets, allergies, ...rest }) => rest),
+    bill: billSummary(table, priceOf),
     group: {
       tableIds: group.map((t) => t.id),
       clients: clients.length,
@@ -75,12 +77,16 @@ function publicTable(table) {
   }
 }
 
+function staffTables() {
+  return Object.values(tables).map((t) => ({ ...t, bill: billSummary(t, priceOf) }))
+}
+
 // Envoie une table (et sa table couplée) à tous ceux qui la regardent.
 function sendTable(tableId) {
   for (const t of groupOf(tables[tableId])) {
     io.to('table:' + t.id).emit(MSG.TABLE_STATE, publicTable(t))
   }
-  io.to('staff').emit(MSG.ALL_STATE, Object.values(tables))
+  io.to('staff').emit(MSG.ALL_STATE, staffTables())
 }
 
 function waiterReservations() {
@@ -125,6 +131,67 @@ function unlink(table) {
   return other
 }
 
+function syncPaidClients(group) {
+  for (const t of group) {
+    const bill = billSummary(t, priceOf)
+    if (bill.settled) {
+      for (const item of t.items) {
+        if (item.status !== 'choisi') item.paid = true
+      }
+      t.cashRequest = null
+    }
+    for (const c of t.clients) {
+      const seatBill = bill.bySeat[c.seat]
+      c.paid = bill.settled || !!seatBill?.settled
+    }
+  }
+}
+
+function applyPayment(table, { clientId = null, scope = 'moi', seats = null, itemIds = null, amount = 0, tipAmount = 0 }) {
+  const group = groupOf(table)
+  const bill = billSummary(table, priceOf)
+  if (bill.settled && scope !== 'table') return bill
+
+  if (scope === 'table') {
+    for (const t of group) {
+      for (const item of t.items) {
+        if (item.status !== 'choisi') item.paid = true
+      }
+      t.equalPaid = 0
+      t.cashRequest = null
+    }
+  } else if (scope === 'plats' && Array.isArray(itemIds)) {
+    const ids = new Set(itemIds)
+    for (const item of table.items) {
+      if (item.status !== 'choisi' && ids.has(item.id)) item.paid = true
+    }
+  } else if ((scope === 'convives' || scope === 'other') && Array.isArray(seats)) {
+    const targetSeats = new Set(seats.map(Number))
+    for (const item of table.items) {
+      if (item.status !== 'choisi' && targetSeats.has(item.seat)) item.paid = true
+    }
+  } else if (scope === 'egal') {
+    const payAmt = Math.min(bill.remaining, Math.max(0, Number(amount) || 0))
+    table.equalPaid = +((table.equalPaid ?? 0) + payAmt).toFixed(2)
+  } else {
+    const targetSeat = Number(seats?.[0]) || table.clients.find((c) => c.clientId === clientId)?.seat
+    if (targetSeat) {
+      for (const item of table.items) {
+        if (item.status !== 'choisi' && item.seat === targetSeat) item.paid = true
+      }
+    }
+  }
+
+  table.tips = +((table.tips ?? 0) + Math.max(0, Number(tipAmount) || 0)).toFixed(2)
+  syncPaidClients(group)
+  const nextBill = billSummary(table, priceOf)
+  if (table.cashRequest && nextBill.remaining < table.cashRequest.amount) {
+    table.cashRequest.amount = nextBill.remaining
+    if (nextBill.remaining <= 0.01) table.cashRequest = null
+  }
+  return billSummary(table, priceOf)
+}
+
 // ---------- Connexions ----------
 io.on('connection', (socket) => {
   socket.on(MSG.JOIN, ({ role, tableId, deviceId }) => {
@@ -145,9 +212,14 @@ io.on('connection', (socket) => {
     } else if (['serveur','cuisine','reception'].includes(role)) {
       socket.join('staff')
       socket.join(role)
-      socket.emit(MSG.ALL_STATE, Object.values(tables))
+      socket.emit(MSG.ALL_STATE, staffTables())
       if (role === 'reception') sendReservations()
-      if (role === 'serveur') { socket.join('serveur:' + socket.data.waiterId); socket.emit(MSG.WAITER_RESERVATIONS, waiterReservations()); socket.emit(MSG.WAITER_CONTACTS, contacts()) }
+      if (role === 'serveur') {
+        socket.join('serveur:' + socket.data.waiterId)
+        socket.emit(MSG.WAITER_RESERVATIONS, waiterReservations())
+        socket.emit(MSG.WAITER_CONTACTS, contacts())
+        socket.emit(MSG.WAITER_REVIEWS, reviews)
+      }
     }
     console.log(`[join] ${role}${tableId ? ' table ' + tableId : ''}`)
   })
@@ -416,7 +488,7 @@ io.on('connection', (socket) => {
   // ----- Table : la commande se fait dans la zone de chaque client -----
   socket.on(MSG.SEAT_OPEN, ({ tableId, seat }) => {
     const table = tables[tableId]
-    if (!table?.open || !(seat >= 1 && seat <= table.seatLimit)) return
+    if (!table?.open || table.billRequested || !(seat >= 1 && seat <= table.seatLimit)) return
     openSeat(table, seat)
     sendTable(tableId)
   })
@@ -424,8 +496,8 @@ io.on('connection', (socket) => {
   socket.on(MSG.ORDER_ADD, ({ tableId, seat, dishId }) => {
     const table = tables[tableId]
     const client = getClient(table, seat)
-    if (!client || !findDish(dishId)) return
-    table.items.push({ id: Date.now() + Math.random(), dishId, seat, status: 'choisi', mods: null, request: null })
+    if (!client || table.billRequested || !findDish(dishId)) return
+    table.items.push({ id: Date.now() + Math.random(), dishId, seat, status: 'choisi', mods: null, request: null, paid: false })
     client.validated = false // il a changé sa commande, il doit revalider
     sendTable(tableId)
   })
@@ -534,21 +606,85 @@ io.on('connection', (socket) => {
     }
   })
 
-  // L'addition : chacun paie sa part, ou une personne paie pour toute la table.
-  socket.on(MSG.PAY, ({ tableId, clientId, scope }) => {
+  // La table indique que le repas est terminé et passe au règlement.
+  socket.on(MSG.BILL_REQUEST, ({ tableId } = {}, reply) => {
     const table = tables[tableId]
-    const client = table?.clients.find((c) => c.clientId === clientId)
-    if (!client) return
-    const payers = scope === 'table' ? groupOf(table).flatMap((t) => t.clients) : [client]
-    for (const c of payers) c.paid = true
+    if (!canRequestBill(table)) {
+      return reply?.({ error: 'Tous les plats doivent être servis avant de demander l’addition.' })
+    }
+    table.billRequested = true
     sendTable(tableId)
+    reply?.({ ok: true })
   })
 
-  socket.on(MSG.REVIEW_ADD, ({ tableId, clientId, stars, comment }) => {
-    const client = tables[tableId]?.clients.find((c) => c.clientId === clientId)
-    if (!client || !(stars >= 1 && stars <= 5)) return
-    reviews.unshift({ tableId, stars, comment: (comment ?? '').slice(0, 300), at: Date.now() })
+  // L'addition : chacun paie sa part, celle d'un autre convive, en parts égales ou toute l'addition.
+  socket.on(MSG.PAY, (payload = {}, reply) => {
+    const { tableId } = payload
+    const table = tables[tableId]
+    if (!table?.open) return reply?.({ error: 'Table indisponible.' })
+    if (!canPay(table)) return reply?.({ error: 'Le paiement est disponible une fois tous les plats servis.' })
+    if (!payload.scope && payload.clientId && !table.clients.some((c) => c.clientId === payload.clientId)) {
+      return reply?.({ error: 'Client inconnu.' })
+    }
+    const bill = applyPayment(table, payload)
+    sendTable(tableId)
+    reply?.({ ok: true, bill })
+  })
+
+  // Demande d'encaissement en espèces (depuis la table tactile ou /payer/:id).
+  socket.on(MSG.PAY_CASH_REQUEST, ({ tableId, amount, label, seats, itemIds } = {}, reply) => {
+    const table = tables[tableId]
+    if (!table?.open || !socket.rooms.has('table:' + tableId)) return reply?.({ error: 'Table indisponible.' })
+    if (!canPay(table)) return reply?.({ error: 'Le paiement est disponible une fois tous les plats servis.' })
+    const bill = billSummary(table, priceOf)
+    if (bill.remaining <= 0) return reply?.({ error: "L'addition est déjà soldée." })
+    const requested = Math.min(bill.remaining, Math.max(0.01, Number(amount) || bill.remaining))
+    table.cashRequest = {
+      amount: +requested.toFixed(2),
+      label: label || 'Espèces',
+      seats: Array.isArray(seats) ? seats : null,
+      itemIds: Array.isArray(itemIds) ? itemIds : null,
+      at: Date.now(),
+    }
+    sendTable(tableId)
+    reply?.({ ok: true })
+  })
+
+  // Le serveur responsable de la table confirme qu'il a encaissé les espèces demandées.
+  socket.on(MSG.PAY_CASH_CONFIRM, ({ tableId } = {}, reply) => {
+    const table = tables[tableId]
+    if (!owns(tableId) || !table?.open || !table.cashRequest) {
+      return reply?.({ error: 'Encaissement indisponible ou table hors zone.' })
+    }
+    const req = table.cashRequest
+    const bill = billSummary(table, priceOf)
+    if (req.itemIds?.length) {
+      applyPayment(table, { scope: 'plats', itemIds: req.itemIds })
+    } else if (req.seats?.length) {
+      applyPayment(table, { scope: 'convives', seats: req.seats })
+    } else if (req.amount >= bill.remaining - 0.01) {
+      applyPayment(table, { scope: 'table' })
+    } else {
+      applyPayment(table, { scope: 'egal', amount: req.amount })
+    }
+    table.cashRequest = null
+    sendTable(tableId)
+    reply?.({ ok: true })
+  })
+
+  socket.on(MSG.REVIEW_ADD, ({ tableId, stars, comment, tags } = {}, reply) => {
+    if (!tableId || !(stars >= 1 && stars <= 5)) return reply?.({ error: 'Note invalide.' })
+    reviews.unshift({
+      id: Date.now() + Math.random(),
+      tableId: Number(tableId),
+      stars: Number(stars),
+      tags: Array.isArray(tags) ? tags.slice(0, 4) : [],
+      comment: (comment ?? '').slice(0, 300),
+      at: Date.now(),
+    })
+    io.to('serveur').emit(MSG.WAITER_REVIEWS, reviews)
     sendReservations()
+    reply?.({ ok: true })
   })
 
   // ----- Cuisine -----

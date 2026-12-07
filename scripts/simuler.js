@@ -8,6 +8,7 @@
 //   npm run simuler -- refuser           la cuisine les refuse
 //   npm run simuler -- pret              la cuisine marque tous les plats envoyés comme prêts
 //   npm run simuler -- liberer 1         libère la table 1
+//   npm run simuler -- demo              prépare un scénario complet fin de repas (Tables 1, 2, 4 + avis)
 import { io } from 'socket.io-client'
 import { MSG } from '../shared/messages.js'
 import { tablesNeeded, overlaps } from '../shared/booking.js'
@@ -59,8 +60,71 @@ socket.on('connect', async () => {
   } else if (command === 'liberer') {
     socket.emit(MSG.TABLE_CLOSE, { tableId: Number(args[0]) })
     console.log(`Table ${args[0]} libérée`)
+  } else if (command === 'demo') {
+    const connectRole = (role, deviceId) => new Promise((resolve) => {
+      const s = io('http://localhost:3001')
+      s.once('connect', () => {
+        s.emit(MSG.JOIN, { role, deviceId })
+        resolve(s)
+      })
+    })
+    const waiter1 = await connectRole('serveur', 1)
+    const cuisine = await connectRole('cuisine')
+    await wait(150)
+
+    const seedOrder = async (tableId, orders, serveAll = true) => {
+      socket.emit(MSG.TABLE_CLOSE, { tableId })
+      await wait(80)
+      socket.emit(MSG.TABLE_OPEN, { tableId })
+      await wait(80)
+      for (const { seat, dishes } of orders) {
+        socket.emit(MSG.SEAT_OPEN, { tableId, seat })
+        await wait(30)
+        for (const dishId of dishes) socket.emit(MSG.ORDER_ADD, { tableId, seat, dishId })
+        await wait(30)
+        socket.emit(MSG.SEAT_VALIDATE, { tableId, seat, validated: true })
+      }
+      await wait(80)
+      socket.emit(MSG.ORDER_SEND, { tableId })
+      await wait(140)
+      if (serveAll) {
+        const items = state.tables.find((t) => t.id === tableId)?.items ?? []
+        for (const item of items) cuisine.emit(MSG.TICKET_READY, { tableId, itemId: item.id })
+        await wait(120)
+        for (const item of items) waiter1.emit(MSG.DISH_SERVED, { tableId, itemId: item.id })
+        await wait(100)
+      }
+    }
+
+    await seedOrder(1, [
+      { seat: 1, dishes: ['burrata', 'boeuf', 'fondant'] },
+      { seat: 2, dishes: ['bar', 'tarte'] },
+    ], true)
+    socket.emit(MSG.BILL_REQUEST, { tableId: 1 })
+    await wait(80)
+    socket.emit(MSG.PAY, { tableId: 1, scope: 'convives', seats: [1] })
+
+    await seedOrder(2, [
+      { seat: 1, dishes: ['burrata', 'boeuf', 'fondant'] },
+      { seat: 2, dishes: ['bar', 'tarte'] },
+    ], true)
+    socket.emit(MSG.BILL_REQUEST, { tableId: 2 })
+    await wait(80)
+    socket.emit(MSG.PAY, { tableId: 2, scope: 'table' })
+
+    await seedOrder(4, [
+      { seat: 1, dishes: ['tartare', 'risotto'] },
+      { seat: 2, dishes: ['veloute', 'pavlova'] },
+    ], false)
+
+    socket.emit(MSG.REVIEW_ADD, { tableId: 2, stars: 5, comment: "Très simple de payer la part d'un ami via le QR !" })
+    socket.emit(MSG.REVIEW_ADD, { tableId: 4, stars: 4, comment: 'Service fluide, paiement QR rapide.' })
+    await wait(150)
+    waiter1.close()
+    cuisine.close()
+    console.log('Démo fin de repas chargée : Table 1 (58/95 €), Table 2 (soldée 95 €), Table 4 (en cours) + 2 avis')
   } else {
-    console.log('Commandes : ouvrir, installer, accepter, refuser, pret, liberer')
+    console.log('Commandes : ouvrir, installer, accepter, refuser, pret, liberer, demo')
   }
   await wait(200)
   socket.close()

@@ -2,10 +2,11 @@
 // Comme la v1 : une zone par client sur les bords, deux en haut et deux en bas.
 // Chaque client commande dans sa zone. Le centre sert à envoyer la commande en cuisine.
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
+import { QRCodeSVG } from 'qrcode.react'
 import { socket, useJoin, useMessage } from '../socket.js'
 import { MSG } from '../../shared/messages.js'
-import { canValidate } from '../../shared/rules.js'
+import { canValidate, billSummary, canPay, canRequestBill } from '../../shared/rules.js'
 import { CATEGORIES, findDish } from '../../shared/menu.js'
 import ConnectionBadge from '../components/ConnectionBadge.jsx'
 import SeatZone from '../components/SeatZone.jsx'
@@ -75,10 +76,16 @@ export default function Table() {
     item.status === 'envoye' || item.status === 'preparation'
   )
 
+  const bill = table.bill ?? billSummary(table, (id) => findDish(id)?.price ?? 0)
+  const readyForBill = canRequestBill(table) && !table.billRequested
+  const billingPhase = canPay(table) && !justSent
+  const progressPct = bill.total > 0 ? Math.min(100, Math.round((bill.paid / bill.total) * 100)) : 0
+  const payUrl = `http://${ip}:${location.port}/payer/${tableId}`
+
   // Mode repas : la commande est partie et personne ne choisit de plat.
   // La table se vide et ne garde que l'appel du serveur, et elle annonce chaque vague
   // (entrées, plats, desserts) quand la cuisine l'a terminée.
-  const mealMode = !roundOpen && !justSent && !reopened && table.items.length > 0
+  const mealMode = !roundOpen && !justSent && !reopened && table.items.length > 0 && !table.billRequested
 
   if (mealMode) {
     const call = () => socket.emit(MSG.ASSIST_REQUEST, { tableId })
@@ -88,6 +95,9 @@ export default function Table() {
         items={table.items}
         assistance={!!table.assistance}
         connected={connected}
+        canAskBill={readyForBill}
+        billTotal={bill.total}
+        onAskBill={() => socket.emit(MSG.BILL_REQUEST, { tableId })}
         onCall={call}
         onReopen={() => setReopened(true)}
       />
@@ -105,6 +115,8 @@ export default function Table() {
       roundOpen={roundOpen}
       canValidate={canValidate(table, seat)}
       qrUrl={`http://${ip}:${location.port}/m/${tableId}/${seat}`}
+      seatBill={bill.bySeat?.[seat]}
+      billingPhase={billingPhase}
       actions={actions}
     />
   )
@@ -115,55 +127,103 @@ export default function Table() {
         {topSeats.map((seat) => <div className="table-seat-slot" key={seat}>{zone(seat, seatCount !== 1)}</div>)}
       </div>
 
-      <div className="center">
-        <div className="muted">
-          {linked ? <span className="linked">Tables {tableIds.join(' + ')} couplées</span> : `Table ${tableId}`}
-        </div>
-        <div className="center-action">
-          {roundOpen && !justSent && ready ? (
-            <button className="send" onClick={send}>Envoyer la commande en cuisine</button>
-          ) : roundOpen && !justSent ? (
-            <p className="muted">{validated} / {clients} client(s) ont validé{linked ? ' sur les deux tables' : ''}</p>
-          ) : orderWaiting ? (
-            <div className="table-order-medallion two-way" role="status" aria-live="polite">
-              {/* Le texte est écrit deux fois : une moitié tournée pour les places d'en face. */}
-              <MedallionHalf flipped><strong>Votre commande<br />est en cuisine</strong></MedallionHalf>
-              <span className="table-medallion-icon" aria-hidden="true">♨</span>
-              <MedallionHalf><strong>Votre commande<br />est en cuisine</strong></MedallionHalf>
+      <div className={'center' + (billingPhase ? ' center-billing' : '')}>
+        {billingPhase ? (
+          <div className="table-bill-bar">
+            <div className="table-bill-summary">
+              <span className="eyebrow">ADDITION TABLE {tableId}</span>
+              <strong className="table-bill-total">
+                {bill.settled ? 'Addition réglée ✓' : `Total : ${bill.total} €`}
+              </strong>
+              <div className="table-bill-track"><div style={{ width: `${progressPct}%` }} /></div>
+              <span className="muted small">
+                {bill.settled ? `${bill.total} € payés · Merci !` : `${bill.paid} € payés · Reste ${bill.remaining} €`}
+              </span>
             </div>
-          ) : orderReady ? (
-            <div className="table-order-medallion table-order-medallion-ready two-way" role="status" aria-live="polite">
-              <MedallionHalf flipped>
-                <strong>Commande prête !</strong>
-                <span className="table-medallion-caption">Le serveur va vous servir.</span>
-              </MedallionHalf>
-              <span className="table-medallion-icon" aria-hidden="true">✦</span>
-              <MedallionHalf>
-                <strong>Commande prête !</strong>
-                <span className="table-medallion-caption">Le serveur va vous servir.</span>
-              </MedallionHalf>
+
+            <Link to={`/payer/${tableId}`} className="table-bill-qr" title="Ouvrir le paiement mobile">
+              <div className="qr"><QRCodeSVG value={payUrl} size={64} /></div>
+              <div>
+                <strong>Scanner pour payer &amp; noter</strong>
+                <span className="muted small">/payer/{tableId}</span>
+              </div>
+            </Link>
+
+            <div className="table-bill-cta">
+              {bill.settled ? (
+                <span className="table-bill-done">Table soldée ✓</span>
+              ) : (
+                <button
+                  disabled={!connected || !!table.cashRequest}
+                  onClick={() => socket.emit(MSG.PAY_CASH_REQUEST, {
+                    tableId,
+                    amount: bill.remaining,
+                    label: 'Depuis la table',
+                  })}
+                >
+                  {table.cashRequest
+                    ? `Serveur appelé · ${table.cashRequest.amount} € ✓`
+                    : `Payer en espèces · ${bill.remaining} €`}
+                </button>
+              )}
+              <div className="table-bill-brand">
+                <span>COMCLICK</span>
+                <ConnectionBadge connected={connected} />
+              </div>
             </div>
-          ) : justSent ? (
-            <div className="sent-msg">Commande envoyée en cuisine</div>
-          ) : paid > 0 ? (
-            <p className={paid === clients ? 'sent-msg' : 'muted'}>
-              {paid === clients ? 'Addition réglée, merci !' : `Addition : ${paid} / ${clients} ont payé`}
-            </p>
-          ) : (
-            <p className="muted">Bienvenue, touchez votre zone pour commander</p>
-          )}
-        </div>
-        <div className="center-logo">
-          <button disabled={!connected || !!table.assistance} onClick={() => socket.emit(MSG.ASSIST_REQUEST, { tableId })}>
-            {table.assistance ? "Serveur appelé" : "Appeler le serveur"}
-          </button>
-          {/* Le logo est écrit deux fois pour être lu des deux côtés de la table. */}
-          <span className="logo-two-way">
-            <span className="flipped" aria-hidden="true">COMCLICK</span>
-            <span>COMCLICK</span>
-          </span>
-          <ConnectionBadge connected={connected} />
-        </div>
+          </div>
+        ) : (
+          <>
+            <div className="muted">
+              {linked ? <span className="linked">Tables {tableIds.join(' + ')} couplées</span> : `Table ${tableId}`}
+            </div>
+            <div className="center-action">
+              {roundOpen && !justSent && ready ? (
+                <button className="send" onClick={send}>Envoyer la commande en cuisine</button>
+              ) : roundOpen && !justSent ? (
+                <p className="muted">{validated} / {clients} client(s) ont validé{linked ? ' sur les deux tables' : ''}</p>
+              ) : orderWaiting ? (
+                <div className="table-order-medallion two-way" role="status" aria-live="polite">
+                  {/* Le texte est écrit deux fois : une moitié tournée pour les places d'en face. */}
+                  <MedallionHalf flipped><strong>Votre commande<br />est en cuisine</strong></MedallionHalf>
+                  <span className="table-medallion-icon" aria-hidden="true">♨</span>
+                  <MedallionHalf><strong>Votre commande<br />est en cuisine</strong></MedallionHalf>
+                </div>
+              ) : orderReady ? (
+                <div className="table-order-medallion table-order-medallion-ready two-way" role="status" aria-live="polite">
+                  <MedallionHalf flipped>
+                    <strong>Commande prête !</strong>
+                    <span className="table-medallion-caption">Le serveur va vous servir.</span>
+                  </MedallionHalf>
+                  <span className="table-medallion-icon" aria-hidden="true">✦</span>
+                  <MedallionHalf>
+                    <strong>Commande prête !</strong>
+                    <span className="table-medallion-caption">Le serveur va vous servir.</span>
+                  </MedallionHalf>
+                </div>
+              ) : justSent ? (
+                <div className="sent-msg">Commande envoyée en cuisine</div>
+              ) : readyForBill ? (
+                <button className="send" disabled={!connected} onClick={() => socket.emit(MSG.BILL_REQUEST, { tableId })}>
+                  Terminer le repas · Addition ({bill.total} €)
+                </button>
+              ) : (
+                <p className="muted">Bienvenue, touchez votre zone pour commander</p>
+              )}
+            </div>
+            <div className="center-logo">
+              <button disabled={!connected || !!table.assistance} onClick={() => socket.emit(MSG.ASSIST_REQUEST, { tableId })}>
+                {table.assistance ? "Serveur appelé" : "Appeler le serveur"}
+              </button>
+              {/* Le logo est écrit deux fois pour être lu des deux côtés de la table. */}
+              <span className="logo-two-way">
+                <span className="flipped" aria-hidden="true">COMCLICK</span>
+                <span>COMCLICK</span>
+              </span>
+              <ConnectionBadge connected={connected} />
+            </div>
+          </>
+        )}
       </div>
 
       {bottomSeats.length > 0 && (
@@ -200,7 +260,7 @@ function waveTitle(categories) {
 }
 
 // La table en mode repas : neutre, lisible des deux côtés, avec seulement l'appel du serveur.
-function MealMode({ tableId, items, assistance, connected, onCall, onReopen }) {
+function MealMode({ tableId, items, assistance, connected, canAskBill, billTotal, onAskBill, onCall, onReopen }) {
   const categoryOf = (it) => findDish(it.dishId)?.category
   // Une vague est prête quand un de ses plats attend d'être servi.
   const readyWaves = CATEGORIES.filter((c) => items.some((it) => categoryOf(it) === c && it.status === 'pret'))
@@ -227,6 +287,11 @@ function MealMode({ tableId, items, assistance, connected, onCall, onReopen }) {
         {assistance ? 'Serveur appelé' : 'Appeler le serveur'}
       </button>
       <button className="meal-reopen" onClick={onReopen}>Commander autre chose</button>
+      {canAskBill && (
+        <button className="meal-bill" disabled={!connected} onClick={onAskBill}>
+          Terminer le repas · Addition ({billTotal} €)
+        </button>
+      )}
     </div>
   )
 

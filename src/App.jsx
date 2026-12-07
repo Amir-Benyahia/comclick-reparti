@@ -4,6 +4,7 @@ import Table from './pages/Table.jsx'
 import Mobile from './pages/Mobile.jsx'
 import Cuisine from './pages/Cuisine.jsx'
 import Waiter from './pages/Waiter.jsx'
+import Pay from './pages/Pay.jsx'
 import AppHome from './pages/app/AppHome.jsx'
 import Invite from './pages/app/Invite.jsx'
 
@@ -70,6 +71,11 @@ function Home() {
             <span className="home-space-title">Explorer la table 2 <span>↗</span></span>
             <span className="home-space-desc">Une seconde table, une expérience partagée.</span>
           </Link>
+          <Link className="home-space-card" to="/payer/1">
+            <span className="home-space-number">08 / FIN DE REPAS</span>
+            <span className="home-space-title">Payer &amp; noter <span>↗</span></span>
+            <span className="home-space-desc">Partager l'addition sur mobile et laisser un avis.</span>
+          </Link>
         </div>
       </section>
       <footer className="home-footer"><span>COMCLICK</span><span>LE DIGITAL AU SERVICE DE L'EXPÉRIENCE</span></footer>
@@ -90,6 +96,7 @@ export default function App() {
       <Route path="/cuisine/:station" element={<Cuisine />} />
       <Route path="/table/:tableId" element={<Table />} />
       <Route path="/m/:tableId/:seat" element={<Mobile />} />
+      <Route path="/payer/:tableId" element={<Pay />} />
       <Route path="/app" element={<AppHome />} />
       <Route path="/app/invite/:code" element={<Invite />} />
     </Routes>

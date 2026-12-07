@@ -606,3 +606,153 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
 .tabletop .table-seat-slot { min-width: 0; min-height: 0; display: flex; }
 .tabletop .table-seat-slot > .zone { flex: 1; min-width: 0; }
 .tabletop.seats-1 { grid-template-rows: minmax(0, 1fr) auto; }
+
+/* ---------- Fin de repas : Table tactile (/table/:id) & Mobile (/payer/:id) ---------- */
+.tabletop .zone.zone-bill-done { background: #f3f7ef; border-color: #668051; }
+.tabletop .chip.due { background: #a95d3e; color: #fffaf3; }
+.zone-bill-dishes {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+}
+.zone-bill-dishes li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #e2cfb8;
+  border-radius: 10px;
+  background: #fffaf3;
+  font-size: .88rem;
+}
+.zone-bill-dishes li.paid { background: #eaf1e4; border-color: #b8cca9; color: #36562e; }
+
+.tabletop .center.center-billing { grid-template-columns: 1fr; padding: 8px 4px; border-top: 0; border-bottom: 0; }
+.table-bill-bar {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  align-items: center;
+  gap: 18px;
+  background: #fffaf3;
+  border: 1.5px solid #b86843;
+  border-radius: 14px;
+  padding: 14px 18px;
+}
+.table-bill-summary { display: flex; flex-direction: column; gap: 5px; }
+.table-bill-total { font-family: Georgia, 'Times New Roman', serif; font-size: 1.65rem; font-weight: 400; color: #452c20; }
+.table-bill-track { height: 8px; border-radius: 999px; background: #ede0cf; overflow: hidden; margin: 2px 0; }
+.table-bill-track > div { height: 100%; background: #57734b; transition: width .25s ease; }
+
+.table-bill-qr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-decoration: none;
+  color: #452c20;
+  border-left: 1px solid #e4d3be;
+  border-right: 1px solid #e4d3be;
+  padding: 4px 14px;
+}
+.table-bill-qr strong { display: block; font-size: .9rem; }
+.table-bill-cta { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.table-bill-cta button { min-height: 46px; border-radius: 999px; }
+.table-bill-done {
+  display: block;
+  text-align: center;
+  padding: 11px 14px;
+  border-radius: 999px;
+  background: #57734b;
+  color: #fff;
+  font-weight: 600;
+}
+.table-bill-brand {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .2em;
+  color: #a55f41;
+}
+.table-bill-brand .badge { position: static; letter-spacing: normal; font-weight: 500; }
+.meal-side .meal-bill {
+  background: #a95d3e;
+  color: #fffaf3;
+  border-radius: 999px;
+  padding: 11px 18px;
+}
+
+/* Page /payer/:tableId */
+.pay-head .pay-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pay-step-pill { padding: 4px 10px; border-radius: 999px; border: 1px solid #d5bda6; font-size: .78rem; color: #796657; }
+.pay-kicker {
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #806b5b;
+  margin-bottom: 10px;
+}
+.pay-mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pay-mode-grid .chip-btn { text-align: center; min-height: 44px; padding: 8px 10px; }
+.pay-mode-grid .chip-btn.on { background: #a95d3e; border-color: #a95d3e; color: #fffaf3; }
+.pay-seat-chips { margin-bottom: 10px; }
+.pay-dish-list { list-style: none; padding: 0; margin: 10px 0 0; border-top: 1px solid #e8d8c7; }
+.pay-dish-list li { border-bottom: 1px solid #e8d8c7; }
+.pay-dish-check {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.pay-dish-check > span { display: flex; align-items: center; gap: 9px; }
+.pay-dish-check input { accent-color: #a95d3e; width: 17px; height: 17px; }
+.pay-settled-line { display: flex; justify-content: space-between; padding-top: 10px; font-size: .88rem; }
+.pay-tip-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pay-tip-grid .chip-btn { min-height: 42px; text-align: center; }
+.pay-all-summary { margin: 0; font-size: .95rem; }
+.pay-total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-top: 1px solid #e8d8c7;
+  margin-top: 14px;
+  padding-top: 12px;
+}
+.pay-total-row strong { font-size: 1.35rem; color: #a95d3e; }
+.pay-valid-banner {
+  background: #e8efdf;
+  border: 1px solid #9ab687;
+  color: #315737;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.mobile .field textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #d5bda6;
+  background: #fffdf8;
+  color: #452c20;
+  font-size: .95rem;
+  font-family: inherit;
+  resize: vertical;
+}
+
+@media (max-width: 780px) {
+  .table-bill-bar { grid-template-columns: 1fr; text-align: center; }
+  .table-bill-qr { border-left: 0; border-right: 0; border-top: 1px solid #e4d3be; border-bottom: 1px solid #e4d3be; padding: 10px 0; }
+}

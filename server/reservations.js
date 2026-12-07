@@ -1,7 +1,7 @@
 // Les comptes clients, les réservations et la liste d'attente.
 // Gardés en mémoire comme le reste : ils disparaissent si on relance le serveur.
 import {
-  TABLES, MAX_GUESTS, MEAL_DURATION, SERVICES, PLACEMENTS,
+  TABLE_ORDER, waiterFor, TABLES, MAX_GUESTS, MEAL_DURATION, SERVICES, PLACEMENTS,
   tablesNeeded, tablesInZone, toMinutes, nextDays, dateKey, overlaps,
 } from '../shared/booking.js'
 
