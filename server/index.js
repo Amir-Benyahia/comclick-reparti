@@ -6,6 +6,7 @@ import { Server } from 'socket.io'
 import { findDish } from '../shared/menu.js'
 import { MSG, EDIT_DELAY_MS } from '../shared/messages.js'
 import { canSendGroup, canValidate, isPending } from '../shared/rules.js'
+import { TABLES } from '../shared/booking.js'
 import * as resas from './reservations.js'
 
 const PORT = 3001
@@ -24,7 +25,7 @@ const tables = {}
 function emptyTable(id, open = false) {
   return { id, open, clients: [], items: [], linked: null, announced: [], assistance: null }
 }
-for (let id = 1; id <= 6; id++) tables[id] = emptyTable(id)
+for (let id = 1; id <= TABLES; id++) tables[id] = emptyTable(id)
 resas.seed()
 
 const reviews = []
