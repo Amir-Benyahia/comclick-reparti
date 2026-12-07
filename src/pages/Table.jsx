@@ -60,6 +60,11 @@ export default function Table() {
   // Si la table est couplée, le compteur et le bouton valent pour les deux tables.
   const { roundOpen, ready, validated, clients, paid, tableIds } = table.group
   const linked = tableIds.length > 1
+  // Une table installée depuis une réservation affiche uniquement les places prévues.
+  // Une table ouverte manuellement conserve ses quatre places.
+  const seatCount = Math.max(1, Math.min(4, table.seatLimit ?? 4))
+  const topSeats = seatCount === 1 ? [1] : seatCount === 2 ? [1] : seatCount === 3 ? [1] : [1, 2]
+  const bottomSeats = seatCount === 1 ? [] : seatCount === 2 ? [2] : seatCount === 3 ? [2, 3] : [3, 4]
   // Dès que tous les plats de cette table sont prêts, prévenir les convives.
   // Une nouvelle commande non prête empêche d'afficher ce message.
   const orderReady = table.items.length > 0
@@ -105,8 +110,10 @@ export default function Table() {
   )
 
   return (
-    <div className="tabletop">
-      <div className="row">{zone(1, true)}{zone(2, true)}</div>
+    <div className={`tabletop seats-${seatCount}`}>
+      <div className={`row${topSeats.length === 1 ? ' single-seat' : ''}`}>
+        {topSeats.map((seat) => <div className="table-seat-slot" key={seat}>{zone(seat, seatCount !== 1)}</div>)}
+      </div>
 
       <div className="center">
         <div className="muted">
@@ -159,7 +166,11 @@ export default function Table() {
         </div>
       </div>
 
-      <div className="row">{zone(3, false)}{zone(4, false)}</div>
+      {bottomSeats.length > 0 && (
+        <div className={`row${bottomSeats.length === 1 ? ' single-seat' : ''}`}>
+          {bottomSeats.map((seat) => <div className="table-seat-slot" key={seat}>{zone(seat, false)}</div>)}
+        </div>
+      )}
     </div>
   )
 }
