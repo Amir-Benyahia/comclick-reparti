@@ -1,118 +1,123 @@
-// Suivi d'une commande par table : reçue, en préparation, puis prête.
+// Une tablette par poste de cuisine : entrées, plats ou desserts.
 import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { socket, useJoin, useMessage } from '../socket.js'
 import { MSG } from '../../shared/messages.js'
 import { findDish, modsSummary } from '../../shared/menu.js'
 import ConnectionBadge from '../components/ConnectionBadge.jsx'
 import ItemStatus from '../components/ItemStatus.jsx'
 
+const STATIONS = [
+  { slug: 'entrees', name: 'Entrées' },
+  { slug: 'plats', name: 'Plats' },
+  { slug: 'desserts', name: 'Desserts' },
+]
+
 export default function Cuisine() {
+  const { station } = useParams()
+  const current = STATIONS.find((s) => s.slug === station)
   const connected = useJoin('cuisine')
   const [tables, setTables] = useState([])
   useMessage(MSG.ALL_STATE, setTables)
 
-  function startPreparation(tableId) {
-    socket.emit(MSG.TICKET_START, { tableId })
+  // /cuisine sert à choisir son poste ; chaque tablette conserve ensuite son adresse.
+  if (!current) {
+    return (
+      <main className="page kitchen-station-page">
+        <ConnectionBadge connected={connected} />
+        <header className="kitchen-station-header">
+          <span className="cuisine-logo">COMCLICK</span>
+          <h1>Choisir son poste</h1>
+        </header>
+        <div className="kitchen-station-choices">
+          {STATIONS.map((s) => (
+            <Link key={s.slug} className="kitchen-station-choice" to={`/cuisine/${s.slug}`}>
+              {s.name} <span aria-hidden="true">→</span>
+            </Link>
+          ))}
+        </div>
+      </main>
+    )
   }
 
-  function markTableReady(table) {
-    // Un seul bouton pour toute la table, avec un message par plat en préparation.
-    for (const item of table.items) {
-      if (item.status === 'preparation') {
-        socket.emit(MSG.TICKET_READY, { tableId: table.id, itemId: item.id })
-      }
-    }
-  }
+  const tickets = tables.map((table) => ({
+    ...table,
+    items: (table.items ?? []).filter((item) => {
+      const dish = findDish(item.dishId)
+      return dish?.category === current.name
+        && (['envoye', 'preparation', 'pret'].includes(item.status)
+          || (item.status === 'choisi' && item.request?.status === 'en_attente'))
+    }),
+  })).filter((table) => table.open && table.items.length > 0)
 
-  const activeTables = tables
-    .map((table) => ({
-      ...table,
-      items: (table.items ?? []).filter((item) =>
-        item.status === 'envoye' || item.status === 'preparation' || item.status === 'pret'
-      ),
-    }))
-    .filter((table) => table.items.length > 0)
+  function startItem(tableId, itemId) {
+    socket.emit(MSG.TICKET_START, { tableId, itemId })
+  }
+  function readyItem(tableId, itemId) {
+    socket.emit(MSG.TICKET_READY, { tableId, itemId })
+  }
+  function answerRequest(tableId, itemId, accepted) {
+    socket.emit(MSG.EDIT_ANSWER, { tableId, itemId, accepted })
+  }
 
   return (
-    <main className="page cuisine-page">
+    <main className="page kitchen-station-page">
       <ConnectionBadge connected={connected} />
-      <header className="cuisine-header">
-        <div className="cuisine-logo">COMCLICK</div>
-        <p className="muted small">CUISINE / BONS DE COMMANDE</p>
-        <h1>Le service <em>en cuisine.</em></h1>
-        <p className="muted small">{activeTables.length} table(s) avec des commandes</p>
+      <header className="kitchen-station-header">
+        <div>
+          <Link to="/cuisine" className="kitchen-station-back">COMCLICK · Cuisine</Link>
+          <h1>{current.name}</h1>
+        </div>
+        <span className="kitchen-station-count">{tickets.length} table(s)</span>
       </header>
 
-      {activeTables.length === 0 && (
-        <section className="card cuisine-empty">
-          <h2>Aucun bon en attente</h2>
-          <p className="muted">Les commandes envoyées depuis la table tactile apparaîtront ici.</p>
-        </section>
+      {tickets.length === 0 && (
+        <section className="card kitchen-station-empty">Aucune commande pour ce poste.</section>
       )}
 
-      <div className="cuisine-tickets">
-        {activeTables.map((table) => (
-          <section className="card cuisine-ticket appear" key={table.id}>
-            <header className="cuisine-ticket-head">
-              <div>
-                <span className="cuisine-eyebrow">BON DE CUISINE</span>
-                <h2>Table {table.id}</h2>
-              </div>
-              <span className="muted small">{table.items.length} plat(s)</span>
-            </header>
-            <ul className="list cuisine-list">
-              {[...table.items]
-                .sort((a, b) => a.seat - b.seat)
-                .map((item) => {
-                  const dish = findDish(item.dishId)
-                  const client = (table.clients ?? []).find((c) => c.seat === item.seat)
-                  const mods = modsSummary(item.mods)
-                  return (
-                    <li className="cuisine-dish" key={item.id}>
-                      <div className="cuisine-seat">{String(item.seat).padStart(2, '0')}</div>
-                      <div className="cuisine-dish-body">
-                        <div className="cuisine-dish-line">
-                          <strong>{dish?.name ?? 'Plat inconnu'}</strong>
-                          <ItemStatus status={item.status} />
+      <div className="kitchen-station-tickets">
+        {tickets.map((table) => (
+          <section className="kitchen-station-ticket" key={table.id}>
+            <h2>Table {table.id}</h2>
+            <div className="kitchen-station-items">
+              {[...table.items].sort((a, b) => a.seat - b.seat).map((item) => {
+                const dish = findDish(item.dishId)
+                const client = (table.clients ?? []).find((c) => c.seat === item.seat)
+                const request = item.request
+                const pending = request?.status === 'en_attente'
+                const note = request?.mods?.note?.trim()
+                const acceptedMods = modsSummary(item.mods)
+                const requestedMods = pending ? modsSummary(request.mods) : ''
+                return (
+                  <div className="kitchen-station-item" key={item.id}>
+                    <div className="kitchen-station-place">P{item.seat}</div>
+                    <div className="kitchen-station-info">
+                      <strong>{dish?.name ?? 'Plat inconnu'}</strong>
+                      {acceptedMods && <p className="kitchen-station-mod">Modification : {acceptedMods}</p>}
+                      {pending && <p className="kitchen-station-mod">Demande : {requestedMods}</p>}
+                      {!!client?.allergies && <p className="kitchen-station-allergy">⚠ Allergie : {client.allergies}</p>}
+                      {!!client?.diets?.length && <p className="kitchen-station-diet">Régime : {client.diets.join(', ')}</p>}
+                      {request?.status === 'refusee' && <p className="kitchen-station-rejected">Demande refusée</p>}
+                    </div>
+                    <div className="kitchen-station-action">
+                      {pending && note ? (
+                        <div className="kitchen-station-decision">
+                          <span>Demande à confirmer</span>
+                          <button disabled={!connected} onClick={() => answerRequest(table.id, item.id, true)}>Accepter</button>
+                          <button className="kitchen-refuse" disabled={!connected} onClick={() => answerRequest(table.id, item.id, false)}>Refuser</button>
                         </div>
-                        {mods && <p className="cuisine-detail">{mods}</p>}
-                        {!!client?.diets?.length && (
-                          <p className="cuisine-detail">Régime : {client.diets.join(', ')}</p>
-                        )}
-                        {!!client?.allergies && (
-                          <p className="cuisine-allergy">Allergies : {client.allergies}</p>
-                        )}
-                        {item.request?.status === 'en_attente' && (
-                          <p className="cuisine-request">Demande particulière à examiner — prochaine étape</p>
-                        )}
-                      </div>
-                    </li>
-                  )
-                })}
-            </ul>
-            <footer className="cuisine-ticket-footer">
-              {table.items.some((item) => item.status === 'envoye' && item.request?.status !== 'en_attente') ? (
-                <button
-                  className="wide"
-                  disabled={!connected}
-                  onClick={() => startPreparation(table.id)}
-                >
-                  Commencer la préparation
-                </button>
-              ) : table.items.some((item) => item.status === 'preparation') ? (
-                <button
-                  className="wide"
-                  disabled={!connected}
-                  onClick={() => markTableReady(table)}
-                >
-                  Commande prête
-                </button>
-              ) : (
-                <p className="ok-text">{table.items.every((item) => item.status === 'pret')
-                  ? 'Commande prête pour le service'
-                  : 'Aucun plat à valider pour le moment'}</p>
-              )}
-            </footer>
+                      ) : pending ? (
+                        <span className="kitchen-station-pending">Validation en cours</span>
+                      ) : item.status === 'envoye' ? (
+                        <button disabled={!connected} onClick={() => startItem(table.id, item.id)}>Préparer</button>
+                      ) : item.status === 'preparation' ? (
+                        <button disabled={!connected} onClick={() => readyItem(table.id, item.id)}>✓ Prêt</button>
+                      ) : <ItemStatus status={item.status} />}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
           </section>
         ))}
       </div>
