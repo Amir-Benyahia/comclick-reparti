@@ -39,8 +39,6 @@ export default function Table() {
     add: (seat, dishId) => socket.emit(MSG.ORDER_ADD, { tableId, seat, dishId }),
     remove: (seat, itemId) => socket.emit(MSG.ORDER_REMOVE, { tableId, seat, itemId }),
     validate: (seat, validated) => socket.emit(MSG.SEAT_VALIDATE, { tableId, seat, validated }),
-    edit: (seat, itemId) => socket.emit(MSG.EDIT_START, { tableId, seat, itemId }),
-    cancelEdit: (seat) => socket.emit(MSG.EDIT_CANCEL, { tableId, seat }),
   }
 
   function send() {

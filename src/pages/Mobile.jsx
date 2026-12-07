@@ -1,16 +1,15 @@
-// Le téléphone du client : espace privé.
-// Le client commande sur la table, dans sa zone. Chaque plat qu'il touche
-// s'affiche aussitôt ici, avec son prix, son état et le total.
-// Le téléphone sert aussi à donner ses régimes et allergies, à modifier un plat
-// (retirer un ingrédient, cuisson), puis à payer l'addition.
-// Si un plat choisi ne va pas avec le régime ou les allergies, le téléphone prévient.
+// Le téléphone du client : son espace privé à table.
+// Le client choisit ses plats sur la table, dans sa zone. Chaque plat touché
+// apparaît aussitôt ici. A côté de chaque plat, le bouton Modifier ouvre
+// la modification (cuisson, retirer un ingrédient, précision pour le chef).
+// Le téléphone garde aussi le régime et les allergies : si un plat ne va pas
+// avec, il prévient. A la fin, on y paie l'addition et on laisse un avis.
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { socket, useJoin, useMessage } from '../socket.js'
 import { MSG } from '../../shared/messages.js'
 import { findDish, modsSummary, dishWarnings, DIETS } from '../../shared/menu.js'
 import { isPending, billOf } from '../../shared/rules.js'
-import ConnectionBadge from '../components/ConnectionBadge.jsx'
 import ItemStatus from '../components/ItemStatus.jsx'
 import RequestStatus from '../components/RequestStatus.jsx'
 
@@ -35,6 +34,7 @@ export default function Mobile() {
   const [diets, setDiets] = useState([])
   const [allergies, setAllergies] = useState('')
   const [dietSaved, setDietSaved] = useState(true)
+  const [dietOpen, setDietOpen] = useState(false)
   const clientId = getClientId()
 
   useMessage(MSG.TABLE_STATE, setTable)
@@ -59,13 +59,14 @@ export default function Mobile() {
   function saveDiet() {
     socket.emit(MSG.DIET_SET, { tableId, clientId, diets, allergies })
     setDietSaved(true)
+    setDietOpen(false)
   }
 
   const me = table?.clients.find((c) => c.seat === seat)
   const myItems = table?.items.filter((i) => i.seat === seat) ?? []
   const editingItem = me?.editing ? myItems.find((i) => i.id === me.editing) : null
   const drafts = myItems.filter((i) => i.status === 'choisi')
-  const draftTotal = drafts.reduce((sum, i) => sum + findDish(i.dishId).price, 0)
+  const total = myItems.reduce((sum, i) => sum + findDish(i.dishId).price, 0)
   // Les autres places de la table, pour voir ce que commande tout le groupe.
   const others = (table?.clients ?? []).filter((c) => c.seat !== seat)
     .map((c) => ({ seat: c.seat, items: table.items.filter((i) => i.seat === c.seat) }))
@@ -75,104 +76,146 @@ export default function Mobile() {
   const added = useNewDish(myItems)
   const addedWarnings = added ? warningsOf(added) : []
   const edit = (itemId) => socket.emit(MSG.EDIT_START, { tableId, seat, itemId })
+  const hasDiet = diets.length > 0 || allergies.trim() !== ''
+
+  // Où en est la commande, en une phrase.
+  let step = { label: 'Choisissez vos plats sur la table', tone: '' }
+  if (drafts.length > 0) {
+    step = me?.validated
+      ? { label: 'Validée, en attente des autres convives', tone: 'ok' }
+      : { label: 'Pensez à valider sur la table', tone: 'todo' }
+  } else if (myItems.some((i) => i.status === 'envoye' || i.status === 'preparation')) {
+    step = { label: 'En cuisine', tone: 'cook' }
+  } else if (myItems.some((i) => i.status === 'pret')) {
+    step = { label: 'Prêt, le serveur arrive', tone: 'ok' }
+  } else if (myItems.length > 0) {
+    step = { label: 'Bon appétit', tone: 'ok' }
+  }
 
   return (
-    <div className="page mobile">
-      <ConnectionBadge connected={connected} />
-      <header className="mobile-brand-head">
-        <a className="mobile-wordmark" href="/">COMCLICK<span>RESTAURANT</span></a>
-        <p className="eyebrow">{seat ? `TABLE ${tableId} · PLACE ${seat}` : `TABLE ${tableId}`}</p>
-        <h1>Ma <em>commande.</em></h1>
-        <p className="muted">Choisissez vos plats dans votre zone sur la table, ils s'affichent ici en direct.</p>
+    <div className="phone-app">
+      <header className="phone-top">
+        <span className="phone-brand">COMCLICK</span>
+        <span className={'phone-conn' + (connected ? '' : ' off')}>
+          {connected ? (seat ? `Table ${tableId} · Place ${seat}` : `Table ${tableId}`) : 'Reconnexion…'}
+        </span>
       </header>
 
-      {table && !table.open && <p className="muted">La table n'est pas encore ouverte.</p>}
-      {error && <p className="error">{error}</p>}
+      {table && !table.open && <p className="phone-empty">La table n'est pas encore ouverte.</p>}
+      {error && <p className="phone-error">{error}</p>}
 
-      {seat && editingItem && (
-        <DishEditor
-          key={editingItem.id}
-          item={editingItem}
-          onSend={(mods) => socket.emit(MSG.EDIT_REQUEST, { tableId, clientId, itemId: editingItem.id, mods })}
-          onCancel={() => socket.emit(MSG.EDIT_CANCEL, { tableId, seat })}
-          toRemove={warningsOf(editingItem).flatMap((w) => w.aRetirer)}
-        />
-      )}
-
-      {seat && !editingItem && (
-        <>
-          {added && addedWarnings.length === 0 && (
-            <div className="phone-toast">{findDish(added.dishId).name} ajouté depuis la table</div>
-          )}
-          {added && addedWarnings.length > 0 && (
-            <div className="phone-toast alert" role="alert">
-              <strong>Attention</strong> {findDish(added.dishId).name} contient {addedWarnings.map((w) => w.tag).join(', ')}
+      {seat && (
+        <main className="phone-main">
+          {added && (
+            <div className={'phone-toast' + (addedWarnings.length > 0 ? ' alert' : '')} role="status">
+              {addedWarnings.length > 0
+                ? <><strong>Attention</strong> {findDish(added.dishId).name} contient {addedWarnings.map((w) => w.tag).join(', ')}</>
+                : <>{findDish(added.dishId).name} ajouté</>}
             </div>
           )}
 
-          <section className="card live-order">
-            <div className="live-head">
-              <h2>Mes plats</h2>
-              <span className="live-dot">En direct</span>
+          {/* Résumé de la commande */}
+          <section className="phone-summary">
+            <div>
+              <p className="phone-kicker"><span className="phone-live" /> En direct</p>
+              <p className="phone-total">{total} €</p>
+              <p className="phone-count">{myItems.length} plat{myItems.length > 1 ? 's' : ''}</p>
             </div>
-            {myItems.length === 0 && <p className="muted">Touchez un plat dans votre zone sur la table, il apparaîtra ici.</p>}
-            <ul className="list">
+            <span className={'phone-step ' + step.tone}>{step.label}</span>
+          </section>
+
+          {/* Les plats, un par un */}
+          {myItems.length === 0 ? (
+            <div className="phone-empty-card">
+              <span className="phone-empty-icon" aria-hidden="true">☞</span>
+              <p>Touchez un plat dans votre zone sur la table.<br />Il apparaîtra ici tout de suite.</p>
+            </div>
+          ) : (
+            <ul className="phone-dishes">
               {myItems.map((it) => {
+                const dish = findDish(it.dishId)
                 const warnings = warningsOf(it)
                 const editable = it.status === 'choisi' && !isPending(it)
                 return (
-                  <li key={it.id} className={'col appear' + (warnings.length > 0 ? ' has-warning' : '')}>
-                    <div className="item-line">
-                      <span className="phone-item-name">{findDish(it.dishId).name}</span>
-                      {it.status === 'choisi'
-                        ? <span className="muted">{findDish(it.dishId).price} €</span>
-                        : <ItemStatus status={it.status} />}
+                  <li key={it.id} className={'phone-dish' + (warnings.length > 0 ? ' warn' : '') + (added?.id === it.id ? ' fresh' : '')}>
+                    <div className="phone-dish-main">
+                      <div className="phone-dish-text">
+                        <p className="phone-dish-name">{dish.name}</p>
+                        <p className="phone-dish-meta">
+                          {dish.price} €
+                          {it.status !== 'choisi' && <ItemStatus status={it.status} />}
+                        </p>
+                      </div>
+                      {editable && (
+                        <button className="phone-edit" onClick={() => edit(it.id)}>
+                          <span aria-hidden="true">✎</span> Modifier
+                        </button>
+                      )}
                     </div>
                     <RequestStatus item={it} />
                     {warnings.map((w) => (
-                      <p key={w.tag} className="diet-warning">
-                        ⚠ Contient {w.tag}, pas compatible avec {w.raison === 'allergie' ? 'votre allergie' : w.raison.replace('allergie', 'votre allergie')}.
+                      <p key={w.tag} className="phone-warning">
+                        Contient {w.tag}, pas compatible avec {w.raison.replace('allergie', 'votre allergie')}.
                         {w.aRetirer.length > 0
-                          ? ` Vous pouvez retirer : ${w.aRetirer.join(', ').toLowerCase()}.`
-                          : " Ça ne peut pas être retiré, choisissez un autre plat."}
+                          ? ` Retirez : ${w.aRetirer.join(', ').toLowerCase()}.`
+                          : ' Ça ne peut pas être retiré, mieux vaut choisir un autre plat.'}
                       </p>
                     ))}
-                    {editable && (
-                      <div className="phone-item-actions">
-                        <button className="mini ghost" onClick={() => edit(it.id)}>Modifier</button>
-                      </div>
-                    )}
                   </li>
                 )
               })}
             </ul>
-            {drafts.length > 0 && (
-              <>
-                <div className="item-line phone-total"><span>Total</span><strong>{draftTotal} €</strong></div>
-                <p className={me?.validated ? 'ok-text' : 'muted small'}>
-                  {me?.validated ? 'Commande validée sur la table ✓' : 'Pensez à valider votre commande sur la table.'}
+          )}
+
+          {/* Régime et allergies */}
+          <section className="phone-card">
+            <div className="phone-card-head">
+              <div>
+                <h2>Régime et allergies</h2>
+                <p className="phone-sub">
+                  {hasDiet && dietSaved
+                    ? [...diets, allergies.trim() && `allergie : ${allergies.trim()}`].filter(Boolean).join(' · ')
+                    : "Seule la cuisine le voit. On vous prévient si un plat ne va pas."}
                 </p>
-              </>
-            )}
-            {myItems.some((i) => i.status === 'choisi' && !isPending(i)) && (
-              <p className="hint">Appuyez sur Modifier pour retirer un ingrédient ou choisir la cuisson. La cuisine valide en une minute.</p>
+              </div>
+              {!dietOpen && (
+                <button className="phone-link" onClick={() => setDietOpen(true)}>{hasDiet ? 'Changer' : 'Renseigner'}</button>
+              )}
+            </div>
+            {dietOpen && (
+              <div className="phone-diet">
+                <div className="chips">
+                  {DIETS.map((d) => (
+                    <button key={d} className={'chip-btn' + (diets.includes(d) ? ' on' : '')} onClick={() => toggleDiet(d)}>
+                      {d}
+                    </button>
+                  ))}
+                </div>
+                <label className="phone-field">
+                  Allergies
+                  <input
+                    value={allergies}
+                    placeholder="Par exemple : arachides, noisettes"
+                    onChange={(e) => { setAllergies(e.target.value); setDietSaved(false) }}
+                  />
+                </label>
+                <button className="phone-primary" onClick={saveDiet}>Enregistrer et prévenir la cuisine</button>
+              </div>
             )}
           </section>
 
           {others.length > 0 && (
-            <section className="card">
+            <section className="phone-card">
               <h2>À la table</h2>
               {others.map((o) => (
-                <div key={o.seat} className="table-seat-group">
-                  <h3>Place {o.seat}</h3>
-                  <ul className="list">
-                    {o.items.map((it) => (
-                      <li key={it.id} className="appear">
-                        <span>{findDish(it.dishId).name}</span>
-                        {it.status === 'choisi' ? <span className="muted small">choisi</span> : <ItemStatus status={it.status} />}
-                      </li>
-                    ))}
-                  </ul>
+                <div key={o.seat} className="phone-other">
+                  <p className="phone-other-seat">Place {o.seat}</p>
+                  {o.items.map((it) => (
+                    <p key={it.id} className="phone-other-line">
+                      <span>{findDish(it.dishId).name}</span>
+                      {it.status !== 'choisi' && <ItemStatus status={it.status} />}
+                    </p>
+                  ))}
                 </div>
               ))}
             </section>
@@ -185,30 +228,17 @@ export default function Mobile() {
           {me?.paid && (
             <Review onSend={(stars, comment) => socket.emit(MSG.REVIEW_ADD, { tableId, clientId, stars, comment })} />
           )}
+        </main>
+      )}
 
-          <section className="card">
-            <h2>Mon régime</h2>
-            <p className="muted small">Seule la cuisine le voit, il n'est pas affiché sur la table.</p>
-            <div className="chips">
-              {DIETS.map((d) => (
-                <button key={d} className={'chip-btn' + (diets.includes(d) ? ' on' : '')} onClick={() => toggleDiet(d)}>
-                  {d}
-                </button>
-              ))}
-            </div>
-            <label className="field">
-              Allergies
-              <input
-                value={allergies}
-                placeholder="Par exemple : arachides, fruits de mer"
-                onChange={(e) => { setAllergies(e.target.value); setDietSaved(false) }}
-              />
-            </label>
-            {dietSaved && (diets.length > 0 || allergies)
-              ? <p className="ok-text">Transmis à la cuisine ✓</p>
-              : <button className="wide" disabled={dietSaved} onClick={saveDiet}>Envoyer à la cuisine</button>}
-          </section>
-        </>
+      {seat && editingItem && (
+        <DishEditor
+          key={editingItem.id}
+          item={editingItem}
+          onSend={(mods) => socket.emit(MSG.EDIT_REQUEST, { tableId, clientId, itemId: editingItem.id, mods })}
+          onCancel={() => socket.emit(MSG.EDIT_CANCEL, { tableId, seat })}
+          toRemove={warningsOf(editingItem).flatMap((w) => w.aRetirer)}
+        />
       )}
     </div>
   )
@@ -232,7 +262,7 @@ function useNewDish(items) {
   return fresh
 }
 
-// L'écran de modification d'un plat.
+// La modification d'un plat, dans un panneau qui monte du bas de l'écran.
 function DishEditor({ item, onSend, onCancel, toRemove = [] }) {
   const dish = findDish(item.dishId)
   const start = item.mods ?? { cuisson: null, removed: [], note: '' }
@@ -248,50 +278,57 @@ function DishEditor({ item, onSend, onCancel, toRemove = [] }) {
   }
 
   return (
-    <section className="card editor">
-      <p className="eyebrow">MODIFIER LE PLAT</p>
-      <h2 className="editor-title">{dish.name}</h2>
+    <div className="phone-sheet-bg" onClick={onCancel}>
+      <section className="phone-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={'Modifier ' + dish.name}>
+        <div className="phone-sheet-grip" />
+        <p className="phone-kicker">Modifier le plat</p>
+        <h2 className="phone-sheet-title">{dish.name}</h2>
 
-      {dish.cuissons && (
-        <>
-          <h3>Cuisson</h3>
-          <div className="chips">
-            {dish.cuissons.map((c) => (
-              <button key={c} className={'chip-btn' + (cuisson === c ? ' on' : '')} onClick={() => setCuisson(cuisson === c ? null : c)}>
-                {c}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+        {dish.cuissons && (
+          <>
+            <h3>Cuisson</h3>
+            <div className="phone-segment">
+              {dish.cuissons.map((c) => (
+                <button key={c} className={cuisson === c ? 'on' : ''} onClick={() => setCuisson(cuisson === c ? null : c)}>{c}</button>
+              ))}
+            </div>
+          </>
+        )}
 
-      {dish.ingredients.length > 0 && (
-        <>
-          <h3>Retirer un ingrédient</h3>
-          {toRemove.length > 0 && <p className="diet-warning">⚠ Pour votre régime ou vos allergies, retirez ce qui est marqué.</p>}
-          <div className="chips">
-            {dish.ingredients.map((ing) => (
-              <button
-                key={ing}
-                className={'chip-btn' + (removed.includes(ing) ? ' removed' : toRemove.includes(ing) ? ' to-remove' : '')}
-                onClick={() => toggle(ing)}
-              >
-                {removed.includes(ing) ? 'Sans ' + ing.toLowerCase() : (toRemove.includes(ing) ? '⚠ ' : '') + ing}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+        {dish.ingredients.length > 0 && (
+          <>
+            <h3>Ingrédients</h3>
+            {toRemove.length > 0 && <p className="phone-warning">Pour votre régime ou vos allergies, retirez ce qui est marqué ⚠.</p>}
+            <ul className="phone-ingredients">
+              {dish.ingredients.map((ing) => {
+                const out = removed.includes(ing)
+                return (
+                  <li key={ing}>
+                    <button className={'phone-ing' + (out ? ' out' : '')} onClick={() => toggle(ing)} aria-pressed={!out}>
+                      <span className={toRemove.includes(ing) && !out ? 'flag' : ''}>
+                        {toRemove.includes(ing) && !out ? '⚠ ' : ''}{ing}
+                      </span>
+                      <span className="phone-switch" aria-hidden="true"><i /></span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        )}
 
-      <label className="field">
-        Une précision pour le chef
-        <input value={note} maxLength={80} placeholder="Facultatif" onChange={(e) => setNote(e.target.value)} />
-      </label>
+        <label className="phone-field">
+          Une précision pour le chef
+          <input value={note} maxLength={80} placeholder="Facultatif" onChange={(e) => setNote(e.target.value)} />
+        </label>
 
-      <p className="muted small">La cuisine a une minute pour dire si c'est possible.</p>
-      <button className="wide" disabled={!changed} onClick={() => onSend(mods)}>Envoyer la demande en cuisine</button>
-      <button className="wide ghost" onClick={onCancel}>Annuler</button>
-    </section>
+        <div className="phone-sheet-actions">
+          <button className="phone-primary" disabled={!changed} onClick={() => onSend(mods)}>Envoyer à la cuisine</button>
+          <button className="phone-secondary" onClick={onCancel}>Annuler</button>
+        </div>
+        <p className="phone-note">La cuisine répond en moins d'une minute.</p>
+      </section>
+    </div>
   )
 }
 
@@ -304,7 +341,7 @@ function Bill({ table, seat, me, onPay }) {
 
   if (me?.paid) {
     return (
-      <section className="card">
+      <section className="phone-card">
         <h2>L'addition</h2>
         <p className="ok-text">Payé ✓ Merci !</p>
       </section>
@@ -312,21 +349,21 @@ function Bill({ table, seat, me, onPay }) {
   }
 
   return (
-    <section className="card">
+    <section className="phone-card">
       <h2>L'addition</h2>
-      <div className="item-line"><span>Ma part</span><strong>{mine} €</strong></div>
-      <div className="item-line muted"><span>Toute la table</span><span>{all} €</span></div>
+      <div className="phone-bill-line"><span>Ma part</span><strong>{mine} €</strong></div>
+      <div className="phone-bill-line muted"><span>Toute la table</span><span>{all} €</span></div>
       {!confirming && (
-        <>
-          <button className="wide" onClick={() => setConfirming('moi')}>Payer ma part · {mine} €</button>
-          <button className="wide ghost" onClick={() => setConfirming('table')}>Payer pour toute la table · {all} €</button>
-        </>
+        <div className="phone-sheet-actions">
+          <button className="phone-primary" onClick={() => setConfirming('moi')}>Payer ma part · {mine} €</button>
+          <button className="phone-secondary" onClick={() => setConfirming('table')}>Payer pour toute la table · {all} €</button>
+        </div>
       )}
       {confirming && (
-        <div className="pay-confirm">
-          <p>Paiement simulé de <strong>{confirming === 'moi' ? mine : all} €</strong> pour le prototype.</p>
-          <button className="wide" onClick={() => onPay(confirming)}>Confirmer le paiement</button>
-          <button className="wide ghost" onClick={() => setConfirming(null)}>Retour</button>
+        <div className="phone-sheet-actions">
+          <p className="phone-sub">Paiement simulé de <strong>{confirming === 'moi' ? mine : all} €</strong> pour le prototype.</p>
+          <button className="phone-primary" onClick={() => onPay(confirming)}>Confirmer le paiement</button>
+          <button className="phone-secondary" onClick={() => setConfirming(null)}>Retour</button>
         </div>
       )}
     </section>
@@ -340,18 +377,18 @@ function Review({ onSend }) {
   const [sent, setSent] = useState(false)
 
   if (sent) {
-    return <section className="card"><p className="ok-text">Merci pour votre avis !</p></section>
+    return <section className="phone-card"><p className="ok-text">Merci pour votre avis !</p></section>
   }
   return (
-    <section className="card">
+    <section className="phone-card">
       <h2>Votre avis</h2>
       <div className="stars">
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} className={'star' + (n <= stars ? ' on' : '')} onClick={() => setStars(n)}>★</button>
         ))}
       </div>
-      <label className="field">Un mot pour l'équipe<input value={comment} placeholder="Facultatif" onChange={(e) => setComment(e.target.value)} /></label>
-      <button className="wide" disabled={stars === 0} onClick={() => { onSend(stars, comment); setSent(true) }}>Envoyer mon avis</button>
+      <label className="phone-field">Un mot pour l'équipe<input value={comment} placeholder="Facultatif" onChange={(e) => setComment(e.target.value)} /></label>
+      <button className="phone-primary" disabled={stars === 0} onClick={() => { onSend(stars, comment); setSent(true) }}>Envoyer mon avis</button>
     </section>
   )
 }
