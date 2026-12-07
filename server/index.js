@@ -439,18 +439,24 @@ io.on('connection', (socket) => {
     const item = table?.items.find((i) => i.id === itemId)
     if (!client || !item || item.seat !== client.seat || client.editing !== itemId) return
 
-    item.request = { mods, status: 'en_attente', deadline: Date.now() + EDIT_DELAY_MS }
+    // La cuisine confirme seulement les demandes contenant un commentaire libre.
+    // Les choix proposés par l'interface (cuisson, ingrédients retirés) sont validés directement.
+    const needsAnswer = !!mods?.note?.trim()
+    item.request = { mods, status: needsAnswer ? 'en_attente' : 'acceptee', deadline: needsAnswer ? Date.now() + EDIT_DELAY_MS : null }
+    if (!needsAnswer) item.mods = mods
     client.editing = null
     client.validated = false
     sendTable(tableId)
 
-    // Sans réponse dans la minute, la demande est refusée et le plat reste comme sur la carte.
-    setTimeout(() => {
-      if (isPending(item)) {
-        item.request.status = 'expiree'
-        sendTable(tableId)
-      }
-    }, EDIT_DELAY_MS)
+    if (needsAnswer) {
+      // Sans réponse dans la minute, la demande expire.
+      setTimeout(() => {
+        if (isPending(item)) {
+          item.request.status = 'expiree'
+          sendTable(tableId)
+        }
+      }, EDIT_DELAY_MS)
+    }
   })
 
   // L'addition : chacun paie sa part, ou une personne paie pour toute la table.
@@ -479,18 +485,13 @@ io.on('connection', (socket) => {
     sendTable(tableId)
   })
 
-  // Le chef commence la préparation de tous les plats envoyés de cette table.
-  socket.on(MSG.TICKET_START, ({ tableId }) => {
+  // Chaque cuisinier gère un plat à la fois, sans modifier les autres catégories.
+  socket.on(MSG.TICKET_START, ({ tableId, itemId }) => {
     const table = tables[tableId]
-    if (!table?.open) return
-    let changed = false
-    for (const item of table.items) {
-      if (item.status === 'envoye' && !isPending(item)) {
-        item.status = 'preparation'
-        changed = true
-      }
-    }
-    if (changed) sendTable(tableId)
+    const item = table?.items.find((i) => i.id === itemId)
+    if (!table?.open || item?.status !== 'envoye' || isPending(item)) return
+    item.status = 'preparation'
+    sendTable(tableId)
   })
 
   socket.on(MSG.TICKET_READY, ({ tableId, itemId }) => {
