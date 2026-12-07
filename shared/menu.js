@@ -44,3 +44,33 @@ export function modsSummary(mods) {
   if (mods.note) parts.push('« ' + mods.note + ' »')
   return parts.join(' · ')
 }
+
+// Suggestions rapides à partir des plats de la carte, sans générer de nouveaux plats.
+// On écarte les ingrédients explicitement exclus par une demande « sans X ».
+// Les suggestions restent à confirmer par le chef, notamment en cas d'allergie.
+function normalized(text) {
+  return String(text ?? '').toLocaleLowerCase('fr-FR').normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\s+/g, ' ').trim()
+}
+
+export function suggestedAlternatives(dishId, note = '') {
+  const original = findDish(dishId)
+  if (!original) return []
+  const terms = normalized(note)
+  const excluded = [...terms.matchAll(/\bsans\s+([a-z]+(?:\s+[a-z]+){0,2})/g)]
+    .map((match) => match[1].split(' ')[0])
+    .filter((term) => term.length >= 3)
+  const originalWords = new Set(normalized(original.name).split(' ').filter((w) => w.length >= 4))
+  return MENU.filter((dish) => dish.category === original.category && dish.id !== original.id)
+    .filter((dish) => !excluded.some((term) => {
+      const description = normalized([dish.name, ...dish.ingredients].join(' '))
+      // Ex. tomate / tomates, noisette / noisettes.
+      return description.includes(term.slice(0, -1)) || description.includes(term)
+    }))
+    .map((dish) => ({
+      ...dish,
+      similarity: normalized(dish.name).split(' ').filter((w) => originalWords.has(w)).length,
+    }))
+    .sort((a, b) => b.similarity - a.similarity || a.price - b.price)
+}
