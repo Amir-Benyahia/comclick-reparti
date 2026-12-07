@@ -85,6 +85,7 @@ export default function App() {
       <Route path="/serveur" element={<Waiter />} />
       <Route path="/reception" element={<Reception />} />
       <Route path="/cuisine" element={<Cuisine />} />
+      <Route path="/cuisine/:station" element={<Cuisine />} />
       <Route path="/table/:tableId" element={<Table />} />
       <Route path="/m/:tableId/:seat" element={<Mobile />} />
       <Route path="/app" element={<AppHome />} />
