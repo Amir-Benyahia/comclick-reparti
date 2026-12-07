@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { socket, useJoin, useMessage } from '../socket.js'
 import { MSG } from '../../shared/messages.js'
-import { findDish, modsSummary, suggestedAlternatives } from '../../shared/menu.js'
+import { findDish, modsSummary } from '../../shared/menu.js'
 import ConnectionBadge from '../components/ConnectionBadge.jsx'
 import ItemStatus from '../components/ItemStatus.jsx'
 import Countdown from '../components/Countdown.jsx'
@@ -85,9 +85,6 @@ export default function Cuisine() {
   function answerRequest(tableId, itemId, accepted) {
     socket.emit(MSG.EDIT_ANSWER, { tableId, itemId, accepted })
   }
-  function proposeAlternative(tableId, itemId, dishId) {
-    socket.emit(MSG.EDIT_PROPOSE, { tableId, itemId, dishId })
-  }
 
   return (
     <main className="page kitchen-station-page">
@@ -149,16 +146,6 @@ export default function Cuisine() {
                         <div className="kitchen-station-decision">
                           <span>Demande à confirmer</span>
                           <button disabled={!connected} onClick={() => answerRequest(table.id, item.id, true)}>Accepter</button>
-                          <div className="kitchen-menu-alternatives">
-                            <strong>Autres plats de la carte :</strong>
-                            {suggestedAlternatives(item.dishId, request.mods?.note).length === 0 && <span>Aucun autre plat disponible</span>}
-                            {suggestedAlternatives(item.dishId, request.mods?.note).map((alternative) => (
-                              <button key={alternative.id} disabled={!connected}
-                                onClick={() => proposeAlternative(table.id, item.id, alternative.id)}>
-                                Proposer {alternative.name} · {alternative.price} €
-                              </button>
-                            ))}
-                          </div>
                           <button className="kitchen-refuse" disabled={!connected} onClick={() => answerRequest(table.id, item.id, false)}>Refuser</button>
                         </div>
                       ) : request?.status === 'alternative' ? (
@@ -166,9 +153,9 @@ export default function Cuisine() {
                       ) : pending ? (
                         <span className="kitchen-station-pending">Validation en cours</span>
                       ) : item.status === 'envoye' ? (
-                        <button disabled={!connected} onClick={() => runGroup(MSG.TICKET_START)}>{count > 1 ? `Préparer ×${count}` : 'Préparer'}</button>
+                        <button disabled={!connected} onClick={() => runGroup(MSG.TICKET_START)}>Préparer</button>
                       ) : item.status === 'preparation' ? (
-                        <button disabled={!connected} onClick={() => runGroup(MSG.TICKET_READY)}>{count > 1 ? `✓ ${count} prêts` : '✓ Prêt'}</button>
+                        <button disabled={!connected} onClick={() => runGroup(MSG.TICKET_READY)}>✓ Prêt</button>
                       ) : <ItemStatus status={item.status} />}
                     </div>
                   </div>
