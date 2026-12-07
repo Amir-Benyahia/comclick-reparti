@@ -125,8 +125,12 @@ export default function Mobile() {
                   <RequestStatus item={it} />
                   {it.request?.status === 'alternative' && (
                     <div className="phone-proposal" role="status">
-                      <strong>Le chef propose : {it.request.proposal}</strong>
-                      <p>Cette modification vous convient-elle ?</p>
+                      <strong>Le chef propose : {findDish(it.request.proposalDishId)?.name ?? 'Un autre plat'}</strong>
+                      <p>
+                        {findDish(it.request.proposalDishId)?.price ?? '—'} € au lieu de {findDish(it.dishId)?.price ?? '—'} €.
+                        Acceptez-vous de remplacer votre plat ?
+                      </p>
+                      <p className="muted small">En cas d'allergie, vérifiez les ingrédients avec le personnel avant d'accepter.</p>
                       <div className="phone-proposal-actions">
                         <button disabled={!connected} onClick={() => socket.emit(MSG.EDIT_PROPOSAL_ANSWER, { tableId, clientId, itemId: it.id, accepted: true })}>Accepter</button>
                         <button className="ghost" disabled={!connected} onClick={() => socket.emit(MSG.EDIT_PROPOSAL_ANSWER, { tableId, clientId, itemId: it.id, accepted: false })}>Refuser</button>
