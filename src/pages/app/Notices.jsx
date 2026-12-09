@@ -38,17 +38,6 @@ export default function Notices({ mine }) {
         </div>
       ))}
 
-      {offers.map((w) => (
-        <div key={w.id} className="notice-card good appear">
-          <strong>Une table s'est libérée !</strong>
-          <p>{formatDay(w.date, true)} à {w.time} pour {w.guests} personne(s).</p>
-          <div className="row-btns">
-            <button onClick={() => socket.emit(MSG.WAIT_ACCEPT, { id: w.id })}>Je la prends</button>
-            <button className="ghost" onClick={() => socket.emit(MSG.WAIT_DECLINE, { id: w.id })}>Non merci</button>
-          </div>
-        </div>
-      ))}
-
       {reminders.map((r) => (
         <div key={r.id} className="notice-card appear">
           <strong>Rappel : votre table est {r.date === dateKey(new Date()) ? "aujourd'hui" : 'demain'} à {r.time}</strong>

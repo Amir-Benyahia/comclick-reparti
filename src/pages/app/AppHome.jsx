@@ -68,8 +68,7 @@ export default function AppHome() {
   useMessage(MSG.DEVICE_STATE, setMine)
 
   const alertsCount =
-    mine.resas.filter((r) => r.status === 'alternative').length +
-    mine.waitlist.filter((w) => w.status === 'proposee').length
+    mine.resas.filter((r) => r.status === 'alternative').length
 
   return (
     <div className="app">
@@ -96,7 +95,7 @@ export default function AppHome() {
         {mine.account && !editingAccount && (
           <>
             <Notices mine={mine} />
-            {tab === 'reserver' && <Booking account={mine.account} onSeeMine={() => setTab('mes')} />}
+            {tab === 'reserver' && <Booking account={mine.account} reservations={mine.resas} onSeeMine={() => setTab('mes')} />}
             {tab === 'menus' && <WeeklyMenus onBook={() => setTab('reserver')} />}
             {tab === 'mes' && <MyBookings mine={mine} />}
           </>

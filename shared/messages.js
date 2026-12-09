@@ -54,6 +54,9 @@ export const MSG = {
   RESA_CLAIM: 'resa:claim',
   RESA_UNCLAIM: 'resa:unclaim',
   TABLE_RELEASE: 'table:release',
+  COURSE_START: 'course:start',
+  COURSE_HELP: 'course:help',
+  COURSE_HELP_ANSWER: 'course:help:answer',
   COURSE_SERVED: 'course:served',
   DISH_SERVED: 'dish:served', // le serveur a apporté le plat : { tableId, itemId }
 

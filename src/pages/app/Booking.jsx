@@ -1,23 +1,25 @@
 // Demander une réservation : personnes, jour, créneau, emplacement (Intérieur / Extérieur), puis validation.
 // Le serveur central confirme et attribue automatiquement une table disponible.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { socket } from '../../socket.js'
 import { MSG } from '../../../shared/messages.js'
-import { MAX_GUESTS, OCCASIONS, PLACEMENTS, nextDays, formatDay, tablesNeeded } from '../../../shared/booking.js'
+import { MAX_GUESTS, PLACEMENTS, nextDays, formatDay, tablesNeeded } from '../../../shared/booking.js'
 
-export default function Booking({ account, onSeeMine }) {
+export default function Booking({ account, reservations=[], onSeeMine }) {
   const days = nextDays()
   const [guests, setGuests] = useState(2)
   const [date, setDate] = useState(days[0])
   const [services, setServices] = useState(null)
   const [time, setTime] = useState(null)
-  const [waiting, setWaiting] = useState(false)
+  const waiting = false
+  const requestId = useRef(null)
+  const [duplicateAllowed,setDuplicateAllowed]=useState(false)
   const [step, setStep] = useState('choix') // choix, infos, fait
   const [form, setForm] = useState({
     name: account?.name ?? '',
     phone: account?.phone ?? '',
     occasion: 'Aucune',
-    placement: 'Intérieur',
+    placement: 'Pas de préférence',
   })
   const [error, setError] = useState(null)
   const [done, setDone] = useState(null)
@@ -47,11 +49,14 @@ export default function Booking({ account, onSeeMine }) {
 
   function confirm() {
     if (sending) return
+    if (!duplicateAllowed && reservations.some(r=>r.date===date&&r.time===time&&r.status==='confirmee') && !window.confirm("Vous avez déjà réservé ce créneau. Réserver une table supplémentaire ?")) return
+    setDuplicateAllowed(true)
+    requestId.current ??= globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`
     setSending(true)
     const msg = waiting ? MSG.WAIT_JOIN : MSG.RESA_CREATE
-    socket.timeout(5000).emit(msg, { date, time, guests, ...form }, (err, res) => {
+    socket.timeout(5000).emit(msg, { date, time, guests, ...form, requestId:requestId.current }, (err, res) => {
       setSending(false)
-      if (err || res?.error) { setError(res?.error || 'Pas de réponse du serveur. Vérifiez vos réservations avant de réessayer.'); setTime(null); setStep('choix'); socket.emit(MSG.RESA_AVAILABILITY, {date,guests}, r=>setServices(r.services)); return }
+      if (err || res?.error) { setError(res?.error || 'Pas de réponse du serveur. Vérifiez vos réservations avant de réessayer.'); if(!err){requestId.current=null;setDuplicateAllowed(false)}; setTime(null); setStep('choix'); socket.emit(MSG.RESA_AVAILABILITY, {date,guests}, r=>setServices(r.services)); return }
       setError(null)
       setDone(res.resa ?? { ...res.entry, waiting: true })
       setStep('fait')
@@ -61,7 +66,8 @@ export default function Booking({ account, onSeeMine }) {
   function restart() {
     setStep('choix')
     setDone(null)
-    setWaiting(false)
+    requestId.current=null
+    setDuplicateAllowed(false)
     setTime(null)
     setForm({
       name: account?.name ?? '',
@@ -110,18 +116,8 @@ export default function Booking({ account, onSeeMine }) {
         <label className="field">Nom<input value={form.name} readOnly /></label>
         <label className="field">Téléphone<input type="tel" value={form.phone} readOnly /></label>
 
-        {!waiting && (
-          <>
-            <h3>Occasion</h3>
-            <div className="chips">
-              {OCCASIONS.map((o) => (
-                <button key={o} className={'chip-btn' + (form.occasion === o ? ' on' : '')} onClick={() => set('occasion', o)}>{o}</button>
-              ))}
-            </div>
-
-          </>
-        )}
-
+        <label className="field">Commentaire (facultatif)<textarea maxLength={200} value={form.note||''} onChange={e=>set('note',e.target.value)} placeholder="Ex. deux tables côte à côte" /></label>
+        {error&&<p className="error">{error}</p>}
         <button className="wide" disabled={sending || !form.name.trim() || !form.phone.trim()} onClick={confirm}>
           {waiting ? "M'inscrire sur la liste d'attente" : 'Confirmer la réservation'}
         </button>
@@ -165,11 +161,7 @@ export default function Booking({ account, onSeeMine }) {
       <section className="card">
         <div className="item-line">
           <h3 className="first">{waiting ? "Créneau pour la liste d'attente" : 'Heure'}</h3>
-          {(hasFull || waiting) && (
-            <button className="link" onClick={() => { setWaiting(!waiting); setTime(null) }}>
-              {waiting ? 'Retour aux créneaux libres' : "Complet ? Liste d'attente"}
-            </button>
-          )}
+
         </div>
         {!services && <p className="muted">Chargement…</p>}
         {services && Object.entries(services).map(([key, s]) => (
@@ -194,7 +186,7 @@ export default function Booking({ account, onSeeMine }) {
             </div>
           </div>
         ))}
-        {services && !waiting && !allSlots.some(slot => form.placement === 'Intérieur' ? slot.availableInterior : form.placement === 'Extérieur' ? slot.availableExterior : slot.free) && <p className="muted">Aucun créneau disponible pour ces critères.</p>}
+        {services && !waiting && !allSlots.some(slot => form.placement === 'Intérieur' ? slot.availableInterior : form.placement === 'Extérieur' ? slot.availableExterior : slot.free) && <p className="muted">Aucun créneau disponible. Choisissez un autre jour.</p>}
       </section>
 
       <button className="wide sticky" disabled={!time} onClick={() => setStep('infos')}>
