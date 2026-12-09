@@ -852,3 +852,12 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
 .kitchen-station-portion > strong { color: #765039; font-size: .79rem; }
 .kitchen-station-portion p { margin: 4px 0 0; }
 .table-service-visual{position:fixed;inset:0;background:#161c19;display:flex;flex-direction:column;justify-content:space-between;padding:4vh 5vw;z-index:1000}.service-seat-row{display:flex;justify-content:space-around;min-height:35vh;gap:4vw}.service-seat{flex:1;display:flex;align-items:center;justify-content:center;gap:12px}.service-seat img{width:min(27vw,32vh);height:min(27vw,32vh);object-fit:contain;filter:drop-shadow(0 5px 15px #0005)}
+
+/* Priorisation de cuisine : ordre des tables et chronomètres. */
+.kitchen-priority-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:13px 20px; background:#efe1d0; border-bottom:1px solid #ddc7b1; }
+.kitchen-priority-heading h2 { font-family:Georgia,serif; color:#543729; font-size:1.55rem; margin:0; }
+.kitchen-priority-meta { display:flex; gap:7px 12px; align-items:center; flex-wrap:wrap; justify-content:flex-end; color:#785943; font-size:.78rem; }
+.kitchen-priority-meta strong { color:#3e6739; }
+.kitchen-priority-times { color:#80644f; font-size:.78rem!important; }
+.meal-finished-wait { display:block; font-size:.78rem; text-align:center; color:#4b6a48; }
+@media (max-width:640px) { .kitchen-priority-heading { align-items:flex-start; flex-direction:column; }.kitchen-priority-meta { justify-content:flex-start; } }
