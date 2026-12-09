@@ -333,7 +333,7 @@ io.on('connection', (socket) => {
   const courseReady = (t,c) => {const a=t.items.filter(i=>i.status!=='choisi'&&findDish(i.dishId)?.category===c);return a.some(i=>i.status==='pret')&&a.every(i=>['pret','servi'].includes(i.status))}
   const taskOwner = (t,c) => t.courseHelp?.[c]?.accepted ? t.courseHelp[c].to : waiterFor(t.id)
   socket.on(MSG.COURSE_HELP, ({tableId,category},reply)=>{
-    const t=tables[tableId]; if(!t?.open||!owns(tableId)||!courseReady(t,category)||t.serving||t.courseHelp?.[category])return reply?.({error:'Tâche indisponible.'})
+    const t=tables[tableId]; if(!t?.open||!owns(tableId)||!courseReady(t,category)||category!==activeCourse(t)||t.serving||t.courseHelp?.[category])return reply?.({error:'Tâche indisponible.'})
     t.courseHelp??={}; t.courseHelp[category]={to:3-socket.data.waiterId,accepted:false};sendTable(tableId);reply?.({ok:true})
   })
   socket.on(MSG.COURSE_HELP_ANSWER, ({tableId,category,accepted},reply)=>{
@@ -341,7 +341,7 @@ io.on('connection', (socket) => {
     if(accepted)h.accepted=true;else delete t.courseHelp[category];sendTable(tableId);reply?.({ok:true})
   })
   socket.on(MSG.COURSE_START, ({tableId,category},reply)=>{
-    const t=tables[tableId];if(!isWaiter()||!t?.open||taskOwner(t,category)!==socket.data.waiterId||!courseReady(t,category)||t.serving||t.courseHelp?.[category]?.accepted===false)return reply?.({error:'Tâche indisponible.'})
+    const t=tables[tableId];if(!isWaiter()||!t?.open||taskOwner(t,category)!==socket.data.waiterId||!courseReady(t,category)||category!==activeCourse(t)||t.serving||t.courseHelp?.[category]?.accepted===false)return reply?.({error:'Tâche indisponible.'})
     t.serving={category,waiterId:socket.data.waiterId};sendTable(tableId);reply?.({ok:true})
   })
   socket.on(MSG.COURSE_SERVED, ({tableId, category}, reply) => {
