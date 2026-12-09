@@ -43,6 +43,12 @@ export default function Table() {
     )
   }
 
+  if(table.serving){
+    const count=Math.max(1,Math.min(4,table.seatLimit||4));const top=count<4?[1]:[1,2],bottom=count===1?[]:count===2?[2]:count===3?[2,3]:[3,4];
+    const seat=number=><div key={number} className="service-seat">{table.items.filter(i=>i.seat===number&&i.status==='pret'&&findDish(i.dishId)?.category===table.serving.category).map(i=><img key={i.id} src={`/dish-art/${i.dishId}.svg`} alt={findDish(i.dishId)?.name||''}/>)}</div>;
+    return <div className="table-service-visual"><div className="service-seat-row">{top.map(seat)}</div><div className="service-seat-row">{bottom.map(seat)}</div></div>
+  }
+
   // Ce que les zones peuvent demander au serveur.
   const actions = {
     open: (seat) => socket.emit(MSG.SEAT_OPEN, { tableId, seat }),

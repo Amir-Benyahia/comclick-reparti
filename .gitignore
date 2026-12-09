@@ -4,3 +4,5 @@ dist
 *.log
 
 /data/contacts.json*
+
+/data/reservations.json*

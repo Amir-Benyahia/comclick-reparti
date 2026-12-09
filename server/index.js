@@ -1,5 +1,8 @@
 // Serveur temps réel de COMCLICK.
 // Il garde l'état de toutes les tables. Les écrans ne font qu'afficher ce qu'il envoie.
+import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createServer } from 'node:http'
 import { networkInterfaces } from 'node:os'
 import { Server } from 'socket.io'
@@ -29,6 +32,17 @@ function emptyTable(id, open = false, seatLimit = SEATS) {
 for (let id = 1; id <= TABLES; id++) tables[id] = emptyTable(id)
 restoreAccounts(resas.accounts)
 resas.seed()
+const reservationFile = process.env.COMCLICK_RESERVATIONS_FILE || fileURLToPath(new URL('../data/reservations.json', import.meta.url))
+try {
+  const saved = JSON.parse(readFileSync(reservationFile,'utf8'))
+  resas.reservations.push(...(saved.reservations || []).map(r=>r.status==='installee'?{...r,status:'terminee'}:{...r,receptionWaiter:null}))
+  resas.waitlist.push(...(saved.waitlist || []))
+} catch(e) { if(e.code!=='ENOENT') console.error('Réservations non restaurées:',e.message) }
+function saveReservations(){
+  mkdirSync(dirname(reservationFile),{recursive:true})
+  writeFileSync(reservationFile+'.tmp',JSON.stringify({reservations:resas.reservations,waitlist:resas.waitlist},null,2),{mode:0o600})
+  renameSync(reservationFile+'.tmp',reservationFile)
+}
 
 const reviews = []
 
@@ -84,11 +98,12 @@ function sendTable(tableId) {
 }
 
 function waiterReservations() {
-  return resas.reservations.map(({id, name, date, time, guests, placement, tableIds, status, walkIn, arrivedAt, receptionWaiter}) => ({id, name, date, time, guests, placement, tableIds, status, walkIn, arrivedAt, receptionWaiter}))
+  return resas.reservations.map(({id, name, date, time, guests, placement, tableIds, status, walkIn, arrivedAt, receptionWaiter, note}) => ({id, name, date, time, guests, placement, tableIds, status, walkIn, arrivedAt, receptionWaiter, note}))
 }
 
 function contacts() { return listContacts(resas.accounts, resas.reservations) }
 function sendReservations() {
+  try { saveReservations() } catch(e) { console.error("Échec de sauvegarde des réservations:",e.message) }
   syncContacts(resas.accounts, resas.reservations)
   io.to('serveur').emit(MSG.WAITER_CONTACTS, contacts())
   io.to('serveur').emit(MSG.WAITER_RESERVATIONS, waiterReservations())
@@ -221,13 +236,11 @@ io.on('connection', (socket) => {
 
   // Réattribution de tables sur une réservation confirmée.
   socket.on(MSG.RESA_ASSIGN, ({ id, tableIds }, reply) => {
-    if (!socket.rooms.has('reception')) return reply?.({error:'Accès réservé à la réception historique.'})
-    const res = resas.assign(id, tableIds ?? [])
-    reply?.({ error: res.error })
-    if (res.resa) {
-      sendReservations()
-      sendDevice(res.resa.deviceId)
-    }
+    if (!socket.rooms.has('reception') && !socket.rooms.has('serveur')) return reply?.({error:'Accès réservé au personnel.'})
+    const r=resas.find(id);
+    if(socket.rooms.has('serveur') && r?.status!=='confirmee')return reply?.({error:'Réservation non modifiable.'})
+    if(r?.date===dateKey(new Date()) && tableIds?.some(t=>tables[t]?.open))return reply?.({error:'Une table est actuellement occupée.'})
+    const res=resas.assign(id,tableIds??[]);reply?.({error:res.error});if(res.resa){sendReservations();sendDevice(res.resa.deviceId)}
   })
 
   // A l'arrivée du groupe, la réception l'installe sur les tables attribuées.
@@ -276,6 +289,7 @@ io.on('connection', (socket) => {
     if (!isWaiter() || !r || r.status !== 'confirmee' || r.date !== dateKey(new Date())) return reply?.({error:'Accueil indisponible.'})
     if (r.receptionWaiter && r.receptionWaiter !== socket.data.waiterId) return reply?.({error:'L’autre serveur prend déjà en charge cet accueil.'})
     r.receptionWaiter = socket.data.waiterId
+    r.arrivedAt ||= Date.now()
     sendReservations(); reply?.({ok:true})
   })
   socket.on(MSG.RESA_UNCLAIM, ({id}, reply) => {
@@ -311,12 +325,27 @@ io.on('connection', (socket) => {
     sendReservations()
     reply?.({ok:true})
   })
+  const courseReady = (t,c) => {const a=t.items.filter(i=>i.status!=='choisi'&&findDish(i.dishId)?.category===c);return a.some(i=>i.status==='pret')&&a.every(i=>['pret','servi'].includes(i.status))}
+  const taskOwner = (t,c) => t.courseHelp?.[c]?.accepted ? t.courseHelp[c].to : waiterFor(t.id)
+  socket.on(MSG.COURSE_HELP, ({tableId,category},reply)=>{
+    const t=tables[tableId]; if(!t?.open||!owns(tableId)||!courseReady(t,category)||t.serving||t.courseHelp?.[category])return reply?.({error:'Tâche indisponible.'})
+    t.courseHelp??={}; t.courseHelp[category]={to:3-socket.data.waiterId,accepted:false};sendTable(tableId);reply?.({ok:true})
+  })
+  socket.on(MSG.COURSE_HELP_ANSWER, ({tableId,category,accepted},reply)=>{
+    const t=tables[tableId], h=t?.courseHelp?.[category];if(!isWaiter()||!h||h.to!==socket.data.waiterId||h.accepted||t.serving)return reply?.({error:'Demande indisponible.'})
+    if(accepted)h.accepted=true;else delete t.courseHelp[category];sendTable(tableId);reply?.({ok:true})
+  })
+  socket.on(MSG.COURSE_START, ({tableId,category},reply)=>{
+    const t=tables[tableId];if(!isWaiter()||!t?.open||taskOwner(t,category)!==socket.data.waiterId||!courseReady(t,category)||t.serving||t.courseHelp?.[category]?.accepted===false)return reply?.({error:'Tâche indisponible.'})
+    t.serving={category,waiterId:socket.data.waiterId};sendTable(tableId);reply?.({ok:true})
+  })
   socket.on(MSG.COURSE_SERVED, ({tableId, category}, reply) => {
     const table = tables[tableId]
-    if (!owns(tableId) || !table?.open) return reply?.({error:'Table hors zone.'})
+    if (!isWaiter() || !table?.open || taskOwner(table,category)!==socket.data.waiterId || (table.serving && (table.serving.category!==category||table.serving.waiterId!==socket.data.waiterId))) return reply?.({error:'Table hors zone ou service déjà engagé.'})
     const items = table.items.filter(i=>i.status !== 'choisi' && findDish(i.dishId)?.category === category)
     if (!items.some(i=>i.status==='pret') || items.some(i=>!['pret','servi'].includes(i.status))) return reply?.({error:'Cette catégorie n’est pas encore prête.'})
     for (const i of items) i.status='servi'
+    delete table.serving; if(table.courseHelp)delete table.courseHelp[category];
     sendTable(tableId); reply?.({ok:true})
   })
 
@@ -332,7 +361,10 @@ io.on('connection', (socket) => {
   })
 
   socket.on(MSG.RESA_CREATE, (data, reply) => {
+    const existing = resas.reservations.find(r=>r.deviceId===socket.data.deviceId&&r.requestId&&r.requestId===data.requestId)
+    if(existing)return reply?.({resa:existing})
     const res = resas.create(data, socket.data.deviceId, occupiedIds())
+    if(res.resa) { try {saveReservations()} catch(e) {resas.reservations.splice(resas.reservations.indexOf(res.resa),1);return reply({error:"Impossible d’enregistrer la réservation."})} }
     reply(res)
     if (res.resa) {
       sendReservations()
@@ -607,6 +639,7 @@ io.on('connection', (socket) => {
     const item = tables[tableId]?.items.find((i) => i.id === itemId)
     if (!item || !['envoye', 'preparation'].includes(item.status)) return
     item.status = 'pret'
+    item.readyAt = Date.now()
     sendTable(tableId)
     io.to('serveur:' + waiterFor(tableId)).emit(MSG.DISH_READY, { tableId, itemId, dishName: findDish(item.dishId).name })
   })

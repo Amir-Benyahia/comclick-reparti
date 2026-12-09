@@ -1,5 +1,6 @@
 // Les comptes clients, les réservations et la liste d'attente.
 // Gardés en mémoire comme le reste : ils disparaissent si on relance le serveur.
+import { randomUUID } from 'node:crypto'
 import {
   TABLES, MAX_GUESTS, MEAL_DURATION, SERVICES, PLACEMENTS,
   tablesNeeded, tablesInZone, toMinutes, nextDays, dateKey, overlaps, TABLE_ORDER, waiterFor,
@@ -65,7 +66,11 @@ export function freeTablesInZone(date, time, placement, excludeResa = null) {
 export function chooseTables(date, time, guests, placement = 'Pas de préférence', occupied = [], exclude = null) {
   const free = freeTablesInZone(date, time, placement, exclude).filter(id => !occupied.includes(id))
   const needed = tablesNeeded(guests)
-  for (const id of TABLE_ORDER) {
+  const load = [0,0,0]
+  for (const r of reservations) if(r!==exclude && blocksTable(r) && overlaps(r,{date,time}) && r.tableIds.length) load[waiterFor(r.tableIds[0])] += r.guests
+  for (const id of occupied) load[waiterFor(id)] += 4
+  const order = [...TABLE_ORDER].sort((a,b)=>load[waiterFor(a)]-load[waiterFor(b)])
+  for (const id of order) {
     if (!free.includes(id)) continue
     const group = [id, ...TABLE_ORDER.filter(t => t !== id && free.includes(t) && waiterFor(t) === waiterFor(id))]
     if (group.length >= needed) return group.slice(0, needed)
@@ -119,7 +124,7 @@ export function create(data, deviceId, occupied = []) {
   if (error) return { error }
 
   const resa = {
-    id: Math.random().toString(36).slice(2, 8).toUpperCase(),
+    id: randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase(),
     deviceId,
     date: data.date,
     time: data.time,
@@ -129,7 +134,8 @@ export function create(data, deviceId, occupied = []) {
     occasion: data.occasion ?? 'Aucune',
     placement: PLACEMENTS.includes(data.placement) ? data.placement : 'Pas de préférence',
     diets: data.diets ?? [],
-    note: (data.note ?? '').slice(0, 200),
+    note: String(data.note ?? '').slice(0, 200),
+    requestId: typeof data.requestId==='string'?data.requestId.slice(0,100):null,
     guestList: [], // les invités qui ont rempli le lien partagé
     confirmed: false, // confirmé après le rappel de la veille
     status: 'en_attente', // en_attente, alternative, confirmee, refusee, installee, annulee
@@ -353,7 +359,7 @@ export function walkIn(data, occupied) {
 export function forDevice(deviceId) {
   return {
     account: accounts[deviceId] ?? null,
-    resas: reservations.filter((r) => r.deviceId === deviceId),
+    resas: reservations.filter((r) => r.deviceId === deviceId).map(({tableIds,receptionWaiter,...r})=>r),
     waitlist: waitlist.filter((w) => w.deviceId === deviceId && w.status !== 'convertie'),
   }
 }

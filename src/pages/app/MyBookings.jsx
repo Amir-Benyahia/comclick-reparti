@@ -39,7 +39,7 @@ function Invite({ resa, base }) {
 
   async function share() {
     if (navigator.share) {
-      try { await navigator.share({ title: 'Notre table chez COMCLICK', text: 'Indique tes régimes pour le repas', url: link }) } catch { /* annulé */ }
+      try { await navigator.share({ title: 'Notre table chez COMCLICK', text: 'Notre réservation', url: link }) } catch { /* annulé */ }
       return
     }
     try { await navigator.clipboard.writeText(link); setCopied(true) } catch { setOpen(true) }
@@ -48,13 +48,8 @@ function Invite({ resa, base }) {
   return (
     <div className="invite">
       <h3>Mes invités</h3>
-      <p className="muted small">
-        {resa.guestList.length} / {resa.guests - 1} ont donné leurs régimes. La cuisine les reçoit avant votre arrivée.
-      </p>
-      {resa.guestList.map((g, i) => (
-        <p key={i} className="small">✓ {g.name}{g.diets.length > 0 && ` · ${g.diets.join(', ')}`}{g.allergies && ` · allergie : ${g.allergies}`}</p>
-      ))}
-      {resa.guests > 1 && resa.guestList.length < resa.guests - 1 && (
+      <p className="muted small">Partagez la réservation avec vos invités.</p>
+      {resa.guests > 1 && (
         <div className="row-btns">
           <button className="ghost" onClick={share}>{copied ? 'Lien copié ✓' : 'Partager le lien'}</button>
           <button className="ghost" onClick={() => setOpen(!open)}>{open ? 'Masquer' : 'QR code'}</button>
@@ -75,12 +70,12 @@ export default function MyBookings({ mine }) {
   const { resas, waitlist } = mine
   const [arrivalError,setArrivalError] = useState('')
 
-  if (resas.length === 0 && waitlist.length === 0) return <p className="muted">Aucune réservation pour l'instant.</p>
+  if (resas.length === 0) return <p className="muted">Aucune réservation pour l'instant.</p>
 
   return (
     <>
       {arrivalError && <p className="error" role="alert">{arrivalError}</p>}
-      {waitlist.map((w) => (
+      {false && waitlist.map((w) => (
         <section key={w.id} className={'card' + (w.status === 'annulee' ? ' faded' : '')}>
           <div className="item-line">
             <h2>{formatDay(w.date, true)} à {w.time}</h2>
@@ -101,11 +96,11 @@ export default function MyBookings({ mine }) {
               <h2>{formatDay(r.date, true)} à {r.time}</h2>
               <span className={'status ' + (STATUS_CLASS[r.status] ?? 'envoye')}>{STATUS[r.status] ?? r.status}</span>
             </div>
-            <p>{r.guests} personne(s) · {r.placement} · au nom de {r.name}</p>
+            <p>{r.guests} personne(s) · au nom de {r.name}</p>
             <p className="muted small">
               Code <strong>{r.id}</strong>
               {r.occasion !== 'Aucune' && ` · ${r.occasion}`}
-              {r.confirmed && ' · venue confirmée ✓'}
+
             </p>
             {r.status === 'en_attente' && (
               <p className="hint small">Demande en cours d'examen par la réception.</p>
@@ -113,11 +108,7 @@ export default function MyBookings({ mine }) {
             {r.status === 'refusee' && r.refuseReason && (
               <p className="error small">Motif : {r.refuseReason}</p>
             )}
-            {r.status === 'confirmee' && r.tableIds.length > 0 && (
-              <p className="ok-text small">Table attribuée : Table {r.tableIds.join(' + ')}</p>
-            )}
-            {r.status === 'installee' && <p className="small">Table {r.tableIds.join(' + ')}</p>}
-            {r.status === 'confirmee' && r.date === dateKey(new Date()) && <button className="wide" disabled={!!r.arrivedAt} onClick={()=>socket.timeout(5000).emit(MSG.RESA_ARRIVAL,{id:r.id},(err,res)=>setArrivalError(err||res?.error?(res?.error||'Pas de réponse du serveur.') : ''))}>{r.arrivedAt?'Arrivée signalée':'Je suis arrivé'}</button>}
+            {r.note && <p className="small muted">{r.note}</p>}
             {r.status === 'confirmee' && <Invite resa={r} base={base} />}
             {['en_attente', 'alternative', 'confirmee'].includes(r.status) && (
               <button className="wide ghost" style={{ marginTop: 10 }} onClick={() => socket.emit(MSG.RESA_CANCEL, { id: r.id })}>
