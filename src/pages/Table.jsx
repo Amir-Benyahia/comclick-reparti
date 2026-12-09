@@ -88,6 +88,7 @@ export default function Table() {
 
   if (mealMode) {
     const call = () => socket.emit(MSG.ASSIST_REQUEST, { tableId })
+    const finish = () => socket.emit(MSG.COURSE_FINISHED, { tableId })
     return (
       <MealMode
         tableId={tableId}
@@ -95,6 +96,8 @@ export default function Table() {
         assistance={!!table.assistance}
         connected={connected}
         onCall={call}
+        service={table.service}
+        onFinish={finish}
         onReopen={() => setReopened(true)}
       />
     )
@@ -205,11 +208,13 @@ function waveTitle(categories) {
 }
 
 // La table en mode repas : neutre, lisible des deux côtés, avec seulement l'appel du serveur.
-function MealMode({ tableId, items, assistance, connected, onCall, onReopen }) {
+function MealMode({ tableId, items, assistance, connected, service, onCall, onFinish, onReopen }) {
   const categoryOf = (it) => findDish(it.dishId)?.category
   // Une vague est prête quand un de ses plats attend d'être servi.
   const readyWaves = CATEGORIES.filter((c) => items.some((it) => categoryOf(it) === c && it.status === 'pret'))
   const cooking = items.some((it) => it.status === 'envoye' || it.status === 'preparation')
+  const canFinish = !!service?.servedAt && !service?.finishedAt
+  const requestedClear = !!service?.finishedAt
 
   // Le repas est fini quand tout est servi et que les desserts sont passés :
   // la table attend que le serveur la libère.
@@ -219,7 +224,14 @@ function MealMode({ tableId, items, assistance, connected, onCall, onReopen }) {
   let title = 'Bon appétit'
   let caption = 'Appelez le serveur si besoin.'
   let tone = 'calm'
-  if (finished) {
+  if (requestedClear) {
+    title = 'Serveur prévenu'
+    caption = 'Il vient débarrasser votre table.'
+    tone = 'calm'
+  } else if (canFinish) {
+    title = 'Bon appétit'
+    caption = 'Quand vous avez terminé, demandez à débarrasser.'
+  } else if (finished) {
     title = 'Merci pour votre visite'
     caption = 'Le serveur va libérer la table.'
     tone = 'done'
@@ -240,6 +252,8 @@ function MealMode({ tableId, items, assistance, connected, onCall, onReopen }) {
       <button className="meal-call" disabled={!connected || assistance} onClick={onCall}>
         {assistance ? 'Serveur appelé' : 'Appeler le serveur'}
       </button>
+      {canFinish && <button className="meal-reopen" disabled={!connected} onClick={onFinish}>Nous avons terminé · Débarrasser</button>}
+      {requestedClear && <span className="meal-finished-wait">Débarrassage demandé</span>}
       {!finished && <button className="meal-reopen" onClick={onReopen}>Commander autre chose</button>}
     </div>
   )
