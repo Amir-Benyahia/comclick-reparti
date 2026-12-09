@@ -57,6 +57,8 @@ export const MSG = {
   COURSE_START: 'course:start',
   COURSE_HELP: 'course:help',
   COURSE_HELP_ANSWER: 'course:help:answer',
+  COURSE_FINISHED: 'course:finished', // clients : fin de l'étape et demande de débarrassage
+  COURSE_CLEARED: 'course:cleared', // serveur : confirme le débarrassage
   COURSE_SERVED: 'course:served',
   DISH_SERVED: 'dish:served', // le serveur a apporté le plat : { tableId, itemId }
 
