@@ -15,6 +15,11 @@ import { restoreAccounts, syncContacts, listContacts } from './contacts.js'
 
 const PORT = Number(process.env.PORT) || 3001
 const SEATS = 4
+const COURSES = ['Entrées', 'Plats', 'Desserts']
+const courseOf = item => findDish(item.dishId)?.category
+const orderedCourses = table => COURSES.filter(c => table.items.some(i => i.status !== 'choisi' && courseOf(i) === c))
+const activeCourse = table => table.service?.category ?? orderedCourses(table)[0]
+
 
 // ---------- L'état ----------
 // Une table : { id, open, clients, items, linked, announced, seatLimit }
@@ -27,7 +32,7 @@ const SEATS = 4
 //             status : en_attente, acceptee, refusee, expiree
 const tables = {}
 function emptyTable(id, open = false, seatLimit = SEATS) {
-  return { id, open, seatLimit, clients: [], items: [], linked: null, announced: [] }
+  return { id, open, seatLimit, clients: [], items: [], linked: null, announced: [], service: null }
 }
 for (let id = 1; id <= TABLES; id++) tables[id] = emptyTable(id)
 restoreAccounts(resas.accounts)
@@ -328,7 +333,7 @@ io.on('connection', (socket) => {
   const courseReady = (t,c) => {const a=t.items.filter(i=>i.status!=='choisi'&&findDish(i.dishId)?.category===c);return a.some(i=>i.status==='pret')&&a.every(i=>['pret','servi'].includes(i.status))}
   const taskOwner = (t,c) => t.courseHelp?.[c]?.accepted ? t.courseHelp[c].to : waiterFor(t.id)
   socket.on(MSG.COURSE_HELP, ({tableId,category},reply)=>{
-    const t=tables[tableId]; if(!t?.open||!owns(tableId)||!courseReady(t,category)||t.serving||t.courseHelp?.[category])return reply?.({error:'Tâche indisponible.'})
+    const t=tables[tableId]; if(!t?.open||!owns(tableId)||!courseReady(t,category)||category!==activeCourse(t)||t.serving||t.courseHelp?.[category])return reply?.({error:'Tâche indisponible.'})
     t.courseHelp??={}; t.courseHelp[category]={to:3-socket.data.waiterId,accepted:false};sendTable(tableId);reply?.({ok:true})
   })
   socket.on(MSG.COURSE_HELP_ANSWER, ({tableId,category,accepted},reply)=>{
@@ -336,17 +341,40 @@ io.on('connection', (socket) => {
     if(accepted)h.accepted=true;else delete t.courseHelp[category];sendTable(tableId);reply?.({ok:true})
   })
   socket.on(MSG.COURSE_START, ({tableId,category},reply)=>{
-    const t=tables[tableId];if(!isWaiter()||!t?.open||taskOwner(t,category)!==socket.data.waiterId||!courseReady(t,category)||t.serving||t.courseHelp?.[category]?.accepted===false)return reply?.({error:'Tâche indisponible.'})
+    const t=tables[tableId];if(!isWaiter()||!t?.open||taskOwner(t,category)!==socket.data.waiterId||!courseReady(t,category)||category!==activeCourse(t)||t.serving||t.courseHelp?.[category]?.accepted===false)return reply?.({error:'Tâche indisponible.'})
     t.serving={category,waiterId:socket.data.waiterId};sendTable(tableId);reply?.({ok:true})
   })
   socket.on(MSG.COURSE_SERVED, ({tableId, category}, reply) => {
     const table = tables[tableId]
     if (!isWaiter() || !table?.open || taskOwner(table,category)!==socket.data.waiterId || (table.serving && (table.serving.category!==category||table.serving.waiterId!==socket.data.waiterId))) return reply?.({error:'Table hors zone ou service déjà engagé.'})
-    const items = table.items.filter(i=>i.status !== 'choisi' && findDish(i.dishId)?.category === category)
+    if (category !== activeCourse(table)) return reply?.({error:'Le service précédent doit être terminé et débarrassé.'})
+    const items = table.items.filter(i=>i.status !== 'choisi' && courseOf(i) === category)
     if (!items.some(i=>i.status==='pret') || items.some(i=>!['pret','servi'].includes(i.status))) return reply?.({error:'Cette catégorie n’est pas encore prête.'})
     for (const i of items) i.status='servi'
     delete table.serving; if(table.courseHelp)delete table.courseHelp[category];
+    table.service = {category, servedAt: Date.now(), finishedAt: null}
     sendTable(tableId); reply?.({ok:true})
+  })
+  socket.on(MSG.COURSE_FINISHED, ({tableId}, reply) => {
+    const table = tables[tableId]
+    const course = table && activeCourse(table)
+    const items = table?.items.filter(i => i.status !== 'choisi' && courseOf(i) === course) ?? []
+    if (!table?.open || !socket.rooms.has('table:' + tableId) || !table.service?.servedAt ||
+        table.service.finishedAt || !items.length || !items.every(i => i.status === 'servi'))
+      return reply?.({error:'Vous devez d’abord être servis.'})
+    table.service.finishedAt = Date.now()
+    sendTable(tableId)
+    reply?.({ok:true})
+  })
+  socket.on(MSG.COURSE_CLEARED, ({tableId}, reply) => {
+    const table = tables[tableId]
+    if (!owns(tableId) || !table?.open || !table.service?.finishedAt)
+      return reply?.({error:'Aucune demande de débarrassage en attente.'})
+    const courses = orderedCourses(table)
+    const next = courses[courses.indexOf(table.service.category) + 1]
+    table.service = next ? {category: next, servedAt: null, finishedAt: null} : {category: null, servedAt: null, finishedAt: null, done: true}
+    sendTable(tableId)
+    reply?.({ok:true})
   })
 
   // ----- Appli téléphone : compte client & réservations -----
@@ -490,7 +518,11 @@ io.on('connection', (socket) => {
     if (!canSendGroup(group)) return
     for (const t of group) {
       for (const item of t.items) {
-        if (item.status === 'choisi') item.status = 'envoye'
+        if (item.status === 'choisi') { item.status = 'envoye'; item.sentAt = Date.now() }
+      }
+      if (!t.service) {
+        const first = orderedCourses(t)[0]
+        if (first) t.service = {category: first, servedAt: null, finishedAt: null}
       }
       for (const client of t.clients) {
         client.validated = false
@@ -632,6 +664,7 @@ io.on('connection', (socket) => {
     const item = table?.items.find((i) => i.id === itemId)
     if (!table?.open || item?.status !== 'envoye' || isPending(item)) return
     item.status = 'preparation'
+    item.startedAt = Date.now()
     sendTable(tableId)
   })
 
