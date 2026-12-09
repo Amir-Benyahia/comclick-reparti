@@ -1,5 +1,5 @@
 // Une tablette par poste de cuisine : entrées, plats ou desserts.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { socket, useJoin, useMessage } from '../socket.js'
 import { MSG } from '../../shared/messages.js'
@@ -7,6 +7,46 @@ import { findDish, modsSummary } from '../../shared/menu.js'
 import ConnectionBadge from '../components/ConnectionBadge.jsx'
 import ItemStatus from '../components/ItemStatus.jsx'
 import Countdown from '../components/Countdown.jsx'
+
+// Durées indicatives pour ordonner le travail, à ajuster en cuisine.
+const PREP_MINUTES = {
+  burrata: 5, veloute: 8, tartare: 8,
+  boeuf: 15, bar: 12, risotto: 14,
+  fondant: 7, tarte: 3, pavlova: 5,
+}
+function elapsed(ms, now) {
+  if (!ms || !Number.isFinite(ms) || ms === Number.MAX_SAFE_INTEGER) return '—'
+  const seconds = Math.max(0, Math.floor((now - ms) / 1000))
+  const minutes = Math.floor(seconds / 60)
+  const remainder = String(seconds % 60).padStart(2, '0')
+  return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min ${remainder} s` : `${String(minutes).padStart(2, '0')}:${remainder}`
+}
+// Le service ne passe à l'étape suivante qu'après débarrassage.
+// En revanche, la cuisine peut anticiper un plat long pendant le repas.
+function priority(table, category) {
+  if (table.service?.done) return { rank: 5, label: 'Service terminé' }
+  const active = table.service?.category
+  if (!active || active === category) return { rank: 0, label: 'À préparer maintenant' }
+
+  const requestedIndex = STATIONS.findIndex(s => s.name === category)
+  const activeIndex = STATIONS.findIndex(s => s.name === active)
+  if (requestedIndex < activeIndex) return { rank: 5, label: 'Service déjà passé' }
+
+  // On anticipe uniquement les plats longs lorsque les entrées sont servies.
+  // Pas d'heure de fin inventée : les clients décident quand ils ont terminé.
+  const longest = Math.max(0, ...table.items
+    .filter(item => item.status === 'envoye' && findDish(item.dishId)?.category === category)
+    .map(item => PREP_MINUTES[item.dishId] ?? 8))
+  if (category === 'Plats' && active === 'Entrées' && table.service?.servedAt &&
+      longest >= 10) {
+    return { rank: 1, label: table.service.finishedAt
+      ? 'Urgent · Entrées terminées'
+      : 'Anticiper maintenant · Plat long' }
+  }
+  if (category === 'Plats' && active === 'Entrées' && table.service?.finishedAt)
+    return { rank: 1, label: 'Entrées terminées · Débarrassage attendu' }
+  return { rank: 3, label: 'À différer · Service précédent en cours' }
+}
 
 const STATIONS = [
   { slug: 'entrees', name: 'Entrées' },
@@ -28,7 +68,7 @@ function groupItems(table) {
   return [...groups.values()].sort((a, b) => {
     const aPending = a.first.request?.status === 'en_attente' ? 0 : 1
     const bPending = b.first.request?.status === 'en_attente' ? 0 : 1
-    return aPending - bPending || a.first.seat - b.first.seat
+    return aPending - bPending || (PREP_MINUTES[b.first.dishId] ?? 8) - (PREP_MINUTES[a.first.dishId] ?? 8) || a.first.seat - b.first.seat
   })
 }
 
@@ -37,6 +77,9 @@ export default function Cuisine() {
   const current = STATIONS.find((s) => s.slug === station)
   const connected = useJoin('cuisine')
   const [tables, setTables] = useState([])
+  const [now, setNow] = useState(() => Date.now())
+  // Un vrai chrono visible : rafraîchi chaque seconde, sans requête réseau.
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
   useMessage(MSG.ALL_STATE, setTables)
 
   // /cuisine sert à choisir son poste ; chaque tablette conserve ensuite son adresse.
@@ -68,6 +111,13 @@ export default function Cuisine() {
           || (item.status === 'choisi' && ['en_attente', 'alternative'].includes(item.request?.status)))
     }),
   })).filter((table) => table.open && table.items.length > 0)
+    .sort((a,b) => {
+      const aPending = a.items.some(i => i.request?.status === 'en_attente') ? -1 : 0
+      const bPending = b.items.some(i => i.request?.status === 'en_attente') ? -1 : 0
+      const aSent = Math.min(...a.items.map(i => i.sentAt || Number.MAX_SAFE_INTEGER))
+      const bSent = Math.min(...b.items.map(i => i.sentAt || Number.MAX_SAFE_INTEGER))
+      return aPending-bPending || priority(a,current.name).rank-priority(b,current.name).rank || aSent-bSent || a.id-b.id
+    })
 
   function startItem(tableId, itemId) {
     socket.emit(MSG.TICKET_START, { tableId, itemId })
@@ -97,7 +147,15 @@ export default function Cuisine() {
       <div className="kitchen-station-tickets">
         {tickets.map((table) => (
           <section className="kitchen-station-ticket" key={table.id}>
-            <h2>Table {table.id}</h2>
+            <div className="kitchen-priority-heading">
+              <h2>Table {table.id}</h2>
+              <div className="kitchen-priority-meta">
+                <strong>{priority(table,current.name).label}</strong>
+                <span>Attente : {elapsed(Math.min(...table.items.map(i => i.sentAt || Number.MAX_SAFE_INTEGER)), now)}</span>
+                {table.service?.category && table.service.category !== current.name && <span>Service en cours : {table.service.category}</span>}
+                {table.service?.servedAt && table.service.category === 'Entrées' && current.name === 'Plats' && <span>Entrées servies depuis {elapsed(table.service.servedAt, now)}</span>}
+              </div>
+            </div>
             {(() => {
               const categoryItems = (tables.find((t) => t.id === table.id)?.items ?? [])
                 .filter((item) => findDish(item.dishId)?.category === current.name && item.status !== 'choisi')
@@ -123,6 +181,7 @@ export default function Cuisine() {
                     <div className="kitchen-station-place">{count > 1 ? `×${count}` : `P${item.seat}`}</div>
                     <div className="kitchen-station-info">
                       <strong>{dish?.name ?? 'Plat inconnu'}</strong>
+                      <p className="kitchen-priority-times">Temps estimé : {PREP_MINUTES[item.dishId] ?? 8} min · Depuis l'envoi : {elapsed(item.sentAt, now)}{current.name === 'Desserts' && ['tarte', 'pavlova'].includes(item.dishId) && priority(table,current.name).rank > 0 ? ' · Dessert froid : à préparer près du service' : ''}</p>
                       {count > 1 && <p className="kitchen-station-seats">Places : {seats.map((seat) => `P${seat}`).join(', ')}{seats.length < count ? ` · ${count} portions` : ''}</p>}
                       {group.items.map((portion) => {
                         const client = (table.clients ?? []).find((c) => c.seat === portion.seat)
