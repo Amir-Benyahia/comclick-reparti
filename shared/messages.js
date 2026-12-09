@@ -61,6 +61,8 @@ export const MSG = {
   COURSE_CLEARED: 'course:cleared', // serveur : confirme le débarrassage
   COURSE_SERVED: 'course:served',
   DISH_SERVED: 'dish:served', // le serveur a apporté le plat : { tableId, itemId }
+  DRINK_ORDER: 'drink:order', // la table commande des boissons directement au serveur : { tableId, items }
+  DRINK_SERVED: 'drink:served', // le serveur confirme avoir servi les boissons : { tableId, orderId }
 
   // serveur -> appareils
   TABLE_STATE: 'table:state', // état d'une table, envoyé à la table et aux téléphones (sans les régimes)

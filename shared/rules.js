@@ -29,9 +29,28 @@ export function canSendGroup(group) {
     && !items.some(isPending)
 }
 
-// Ce que doit un client : ses plats déjà envoyés en cuisine.
+// Total des boissons commandées pour une place donnée (ou toute la table si seat est null).
+export function drinksBillOf(table, seat = null) {
+  return (table?.drinkOrders ?? []).reduce(
+    (sum, o) => sum + o.items
+      .filter((it) => seat === null || (it.seat ?? o.seat) === seat)
+      .reduce((s, it) => s + (it.price ?? 0) * (it.qty ?? 1), 0),
+    0,
+  )
+}
+
+// Ce que doit un client : ses plats déjà envoyés en cuisine + ses boissons commandées.
 export function billOf(table, seat, priceOf) {
-  return table.items
+  const dishes = (table?.items ?? [])
     .filter((i) => i.seat === seat && i.status !== 'choisi')
     .reduce((sum, i) => sum + priceOf(i.dishId), 0)
+  return Math.round((dishes + drinksBillOf(table, seat)) * 100) / 100
+}
+
+// Total de toute la table : plats envoyés + toutes les boissons commandées.
+export function tableBillOf(table, priceOf) {
+  const dishes = (table?.items ?? [])
+    .filter((i) => i.status !== 'choisi')
+    .reduce((sum, i) => sum + priceOf(i.dishId), 0)
+  return Math.round((dishes + drinksBillOf(table, null)) * 100) / 100
 }

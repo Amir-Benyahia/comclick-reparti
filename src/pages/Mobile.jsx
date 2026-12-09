@@ -9,9 +9,11 @@ import { useParams } from 'react-router-dom'
 import { socket, useJoin, useMessage } from '../socket.js'
 import { MSG } from '../../shared/messages.js'
 import { findDish, modsSummary, dishWarnings, DIETS } from '../../shared/menu.js'
-import { isPending, billOf } from '../../shared/rules.js'
+import { isPending, billOf, tableBillOf, drinksBillOf } from '../../shared/rules.js'
 import ItemStatus from '../components/ItemStatus.jsx'
 import RequestStatus from '../components/RequestStatus.jsx'
+
+const fmtPrice = (p) => `${Number(p).toFixed(2).replace(/\.00$/, '').replace('.', ',')} €`
 
 // Un identifiant gardé dans le téléphone, pour retrouver sa place si la page recharge.
 function getClientId() {
@@ -64,13 +66,31 @@ export default function Mobile() {
 
   const me = table?.clients.find((c) => c.seat === seat)
   const myItems = table?.items.filter((i) => i.seat === seat) ?? []
+  const myDrinkLines = (table?.drinkOrders ?? []).flatMap((o) =>
+    o.items
+      .filter((it) => (it.seat ?? o.seat) === seat)
+      .map((it, idx) => ({ ...it, key: `${o.id}-${idx}`, served: o.served })),
+  )
+  const myDrinksCount = myDrinkLines.reduce((sum, it) => sum + (it.qty ?? 1), 0)
   const editingItem = me?.editing ? myItems.find((i) => i.id === me.editing) : null
   const drafts = myItems.filter((i) => i.status === 'choisi')
-  const total = myItems.reduce((sum, i) => sum + findDish(i.dishId).price, 0)
+  const total = Math.round((myItems.reduce((sum, i) => sum + findDish(i.dishId).price, 0) + drinksBillOf(table, seat)) * 100) / 100
   // Les autres places de la table, pour voir ce que commande tout le groupe.
-  const others = (table?.clients ?? []).filter((c) => c.seat !== seat)
-    .map((c) => ({ seat: c.seat, items: table.items.filter((i) => i.seat === c.seat) }))
-    .filter((o) => o.items.length > 0)
+  const otherSeats = [...new Set([
+    ...(table?.clients ?? []).map((c) => c.seat),
+    ...(table?.drinkOrders ?? []).flatMap((o) => o.items.map((it) => it.seat ?? o.seat)).filter(Boolean),
+  ])].filter((s) => s !== seat).sort((a, b) => a - b)
+  const others = otherSeats
+    .map((s) => ({
+      seat: s,
+      items: (table?.items ?? []).filter((i) => i.seat === s),
+      drinks: (table?.drinkOrders ?? []).flatMap((o) =>
+        o.items
+          .filter((it) => (it.seat ?? o.seat) === s)
+          .map((it, idx) => ({ ...it, key: `${o.id}-${idx}`, served: o.served })),
+      ),
+    }))
+    .filter((o) => o.items.length > 0 || o.drinks.length > 0)
   // Les problèmes d'un plat pour ce client, en tenant compte des ingrédients déjà retirés.
   const warningsOf = (it) => dishWarnings(findDish(it.dishId), diets, allergies, it.mods?.removed ?? [])
   const added = useNewDish(myItems)
@@ -90,7 +110,15 @@ export default function Mobile() {
     step = { label: 'Prêt, le serveur arrive', tone: 'ok' }
   } else if (myItems.length > 0) {
     step = { label: 'Bon appétit', tone: 'ok' }
+  } else if (myDrinkLines.some((it) => !it.served)) {
+    step = { label: 'Boissons en cours', tone: 'cook' }
+  } else if (myDrinkLines.length > 0) {
+    step = { label: 'Boissons servies', tone: 'ok' }
   }
+
+  const countParts = []
+  if (myItems.length > 0) countParts.push(`${myItems.length} plat${myItems.length > 1 ? 's' : ''}`)
+  if (myDrinksCount > 0) countParts.push(`${myDrinksCount} boisson${myDrinksCount > 1 ? 's' : ''}`)
 
   return (
     <div className="phone-app">
@@ -118,14 +146,14 @@ export default function Mobile() {
           <section className="phone-summary">
             <div>
               <p className="phone-kicker"><span className="phone-live" /> En direct</p>
-              <p className="phone-total">{total} €</p>
-              <p className="phone-count">{myItems.length} plat{myItems.length > 1 ? 's' : ''}</p>
+              <p className="phone-total">{fmtPrice(total)}</p>
+              <p className="phone-count">{countParts.length ? countParts.join(' · ') : '0 plat'}</p>
             </div>
             <span className={'phone-step ' + step.tone}>{step.label}</span>
           </section>
 
           {/* Les plats, un par un */}
-          {myItems.length === 0 ? (
+          {myItems.length === 0 && myDrinkLines.length === 0 ? (
             <div className="phone-empty-card">
               <span className="phone-empty-icon" aria-hidden="true">☞</span>
               <p>Touchez un plat dans votre zone sur la table.<br />Il apparaîtra ici tout de suite.</p>
@@ -178,6 +206,21 @@ export default function Mobile() {
                   </li>
                 )
               })}
+              {myDrinkLines.map((it) => (
+                <li key={it.key} className="phone-dish">
+                  <div className="phone-dish-main">
+                    <div className="phone-dish-text">
+                      <p className="phone-dish-name">{it.qty}× {it.name}</p>
+                      <p className="phone-dish-meta">
+                        {fmtPrice((it.price ?? 0) * (it.qty ?? 1))}
+                        <span className={'status ' + (it.served ? 'servi' : 'envoye')}>
+                          {it.served ? 'Servi' : 'Commandé'}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                </li>
+              ))}
             </ul>
           )}
 
@@ -230,12 +273,20 @@ export default function Mobile() {
                       {it.status !== 'choisi' && <ItemStatus status={it.status} />}
                     </p>
                   ))}
+                  {o.drinks.map((it) => (
+                    <p key={it.key} className="phone-other-line">
+                      <span>{it.qty}× {it.name}</span>
+                      <span className={'status ' + (it.served ? 'servi' : 'envoye')}>
+                        {it.served ? 'Servi' : 'Commandé'}
+                      </span>
+                    </p>
+                  ))}
                 </div>
               ))}
             </section>
           )}
 
-          {myItems.some((i) => i.status !== 'choisi') && (
+          {(myItems.some((i) => i.status !== 'choisi') || myDrinkLines.length > 0) && (
             <Bill table={table} seat={seat} me={me} onPay={(scope) => socket.emit(MSG.PAY, { tableId, clientId, scope })} />
           )}
 
@@ -350,7 +401,7 @@ function DishEditor({ item, onSend, onCancel, toRemove = [] }) {
 function Bill({ table, seat, me, onPay }) {
   const priceOf = (id) => findDish(id).price
   const mine = billOf(table, seat, priceOf)
-  const all = table.clients.reduce((sum, c) => sum + billOf(table, c.seat, priceOf), 0)
+  const all = tableBillOf(table, priceOf)
   const [confirming, setConfirming] = useState(null)
 
   if (me?.paid) {
@@ -365,17 +416,17 @@ function Bill({ table, seat, me, onPay }) {
   return (
     <section className="phone-card">
       <h2>L'addition</h2>
-      <div className="phone-bill-line"><span>Ma part</span><strong>{mine} €</strong></div>
-      <div className="phone-bill-line muted"><span>Toute la table</span><span>{all} €</span></div>
+      <div className="phone-bill-line"><span>Ma part</span><strong>{fmtPrice(mine)}</strong></div>
+      <div className="phone-bill-line muted"><span>Toute la table</span><span>{fmtPrice(all)}</span></div>
       {!confirming && (
         <div className="phone-sheet-actions">
-          <button className="phone-primary" onClick={() => setConfirming('moi')}>Payer ma part · {mine} €</button>
-          <button className="phone-secondary" onClick={() => setConfirming('table')}>Payer pour toute la table · {all} €</button>
+          <button className="phone-primary" onClick={() => setConfirming('moi')}>Payer ma part · {fmtPrice(mine)}</button>
+          <button className="phone-secondary" onClick={() => setConfirming('table')}>Payer pour toute la table · {fmtPrice(all)}</button>
         </div>
       )}
       {confirming && (
         <div className="phone-sheet-actions">
-          <p className="phone-sub">Paiement simulé de <strong>{confirming === 'moi' ? mine : all} €</strong> pour le prototype.</p>
+          <p className="phone-sub">Paiement simulé de <strong>{confirming === 'moi' ? fmtPrice(mine) : fmtPrice(all)}</strong> pour le prototype.</p>
           <button className="phone-primary" onClick={() => onPay(confirming)}>Confirmer le paiement</button>
           <button className="phone-secondary" onClick={() => setConfirming(null)}>Retour</button>
         </div>

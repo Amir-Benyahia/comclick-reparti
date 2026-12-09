@@ -43,6 +43,34 @@ export function findDish(id) {
   return MENU.find((d) => d.id === id)
 }
 
+export const DRINK_CATEGORIES = ['Boissons froides', 'Boissons chaudes', 'Alcools']
+
+export const DRINKS = [
+  // Boissons froides
+  { id: 'eau-plate', category: 'Boissons froides', name: 'Eau minérale plate 75 cl', price: 5, image: '/drink-art/eau-plate.jpg' },
+  { id: 'eau-gazeuse', category: 'Boissons froides', name: 'Eau gazeuse 75 cl', price: 5, image: '/drink-art/eau-gazeuse.jpg' },
+  { id: 'coca', category: 'Boissons froides', name: 'Coca-Cola 33 cl', price: 4, image: '/drink-art/coca.jpg' },
+  { id: 'citronnade', category: 'Boissons froides', name: 'Citronnade maison', price: 6, image: '/drink-art/citronnade.jpg' },
+  { id: 'jus-orange', category: 'Boissons froides', name: "Jus d'orange pressé", price: 6, image: '/drink-art/jus-orange.jpg' },
+  { id: 'the-glace', category: 'Boissons froides', name: 'Thé glacé pêche', price: 5, image: '/drink-art/the-glace.jpg' },
+
+  // Boissons chaudes
+  { id: 'expresso', category: 'Boissons chaudes', name: 'Café expresso', price: 3, image: '/drink-art/expresso.jpg' },
+  { id: 'allonge', category: 'Boissons chaudes', name: 'Café allongé', price: 3, image: '/drink-art/allonge.jpg' },
+  { id: 'cappuccino', category: 'Boissons chaudes', name: 'Cappuccino', price: 4.5, image: '/drink-art/cappuccino.jpg' },
+  { id: 'the-infusion', category: 'Boissons chaudes', name: 'Thé / Infusion', price: 4, image: '/drink-art/the-infusion.jpg' },
+
+  // Alcools
+  { id: 'vin-rouge', category: 'Alcools', name: 'Verre de vin rouge', price: 7, image: '/drink-art/vin-rouge.svg' },
+  { id: 'vin-blanc', category: 'Alcools', name: 'Verre de vin blanc', price: 7, image: '/drink-art/vin-blanc.svg' },
+  { id: 'biere', category: 'Alcools', name: 'Bière pression 25 cl', price: 5, image: '/drink-art/biere.svg' },
+  { id: 'spritz', category: 'Alcools', name: 'Spritz', price: 9, image: '/drink-art/spritz.svg' },
+]
+
+export function findDrink(id) {
+  return DRINKS.find((d) => d.id === id)
+}
+
 // Les régimes que le client peut cocher sur son téléphone.
 export const DIETS = ['Halal', 'Casher', 'Végétarien', 'Vegan', 'Sans gluten', 'Sans lactose']
 
