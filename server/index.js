@@ -494,19 +494,17 @@ io.on('connection', (socket) => {
   })
 
   // La table met un plat de la présélection dans la case de sa catégorie.
-  // Une case contient un seul plat : on remplace celui qui y était, ou on le retire si c'est le même.
+  // Une case peut contenir plusieurs plats : toucher un plat déjà choisi le retire.
   socket.on(MSG.ORDER_CHOOSE, ({ tableId, seat, dishId }) => {
     const table = tables[tableId]
     const client = getClient(table, seat)
-    const dish = findDish(dishId)
-    if (!client || !dish) return
-    const current = table.items.find((i) => i.seat === seat && i.status === 'choisi' && !i.sharedWith && courseOf(i) === dish.category)
+    if (!client || !findDish(dishId)) return
+    const current = table.items.find((i) => i.seat === seat && i.status === 'choisi' && !i.sharedWith && i.dishId === dishId)
     if (current && isPending(current)) return
     if (current) {
       table.items = table.items.filter((i) => i.id !== current.id)
       if (client.editing === current.id) client.editing = null
-    }
-    if (current?.dishId !== dishId) {
+    } else {
       table.items.push({ id: Date.now() + Math.random(), dishId, seat, status: 'choisi', mods: null, request: null })
     }
     client.validated = false

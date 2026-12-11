@@ -3,6 +3,7 @@
 // Chaque client présélectionne sur son téléphone et fait son choix final dans sa zone.
 // Le centre montre qui a validé et sert à envoyer la commande en cuisine.
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useParams } from 'react-router-dom'
 import { socket, useJoin, useMessage } from '../socket.js'
 import { MSG } from '../../shared/messages.js'
@@ -48,12 +49,6 @@ export default function Table() {
         <p className="muted">Table {tableId} · en attente de la réception</p>
       </div>
     )
-  }
-
-  if(table.serving){
-    const count=Math.max(1,Math.min(4,table.seatLimit||4));const top=count<4?[1]:[1,2],bottom=count===1?[]:count===2?[2]:count===3?[2,3]:[3,4];
-    const seat=number=><div key={number} className="service-seat">{table.items.filter(i=>i.seat===number&&i.status==='pret'&&findDish(i.dishId)?.category===table.serving.category).map(i=><img key={i.id} src={dishPhoto(i.dishId)} alt={findDish(i.dishId)?.name||''}/>)}</div>;
-    return <div className="table-service-visual"><div className="service-seat-row">{top.map(seat)}</div><div className="service-seat-row">{bottom.map(seat)}</div></div>
   }
 
   // Ce que les zones peuvent demander au serveur.
@@ -104,13 +99,56 @@ export default function Table() {
     setTimeout(() => setDrinksSent(false), 3000)
   }
 
+  const drinksModal = drinksSide && (
+    <DrinksModal
+      tableId={tableId}
+      side={drinksSide}
+      seatCount={seatCount}
+      clients={table.clients}
+      drinkOrders={table.drinkOrders}
+      connected={connected}
+      onClose={() => setDrinksSide(null)}
+      onSent={handleDrinksSent}
+    />
+  )
+  const call = () => socket.emit(MSG.ASSIST_REQUEST, { tableId })
+
+  // Le serveur apporte une vague : la table montre où poser chaque assiette.
+  // L'appel du serveur et les boissons restent accessibles des deux côtés.
+  if (table.serving) {
+    const seatView = (number) => (
+      <div key={number} className="service-seat">
+        {table.items.filter((i) => i.seat === number && i.status === 'pret' && findDish(i.dishId)?.category === table.serving.category)
+          .map((i) => <img key={i.id} src={dishPhoto(i.dishId)} alt={findDish(i.dishId)?.name || ''} />)}
+      </div>
+    )
+    const quick = (
+      <TableQuickActions connected={connected} drinksSent={drinksSent} assistance={!!table.assistance}
+        onDrinks={() => setDrinksSide('all')} onCall={call} />
+    )
+    return (
+      <div className="table-service-visual">
+        <div className="service-seat-row">{topSeats.map(seatView)}</div>
+        <div className="v4-service-bar">
+          <div className="v4-flip">{quick}</div>
+          <span className="v4-service-msg"><span className="v4-flip">Le serveur vous sert</span><span>Le serveur vous sert</span></span>
+          <div>{quick}</div>
+        </div>
+        <div className="service-seat-row">{bottomSeats.map(seatView)}</div>
+        {drinksModal}
+      </div>
+    )
+  }
+
   if (mealMode) {
-    const call = () => socket.emit(MSG.ASSIST_REQUEST, { tableId })
     const finish = () => socket.emit(MSG.COURSE_FINISHED, { tableId })
     return (
       <>
         <MealMode
           tableId={tableId}
+          topSeats={topSeats}
+          bottomSeats={bottomSeats}
+          occupied={table.clients.map((c) => c.seat)}
           items={table.items}
           assistance={!!table.assistance}
           connected={connected}
@@ -123,18 +161,7 @@ export default function Table() {
           onFinish={finish}
           onReopen={() => setReopened(true)}
         />
-        {drinksSide && (
-          <DrinksModal
-            tableId={tableId}
-            side={drinksSide}
-            seatCount={seatCount}
-            clients={table.clients}
-            drinkOrders={table.drinkOrders}
-            connected={connected}
-            onClose={() => setDrinksSide(null)}
-            onSent={handleDrinksSent}
-          />
-        )}
+        {drinksModal}
       </>
     )
   }
@@ -177,6 +204,11 @@ export default function Table() {
         <div className="center-action">
           {choosing ? (
             <div className="v4-center-mid">
+              <SharePlates
+                flipped
+                items={table.items.filter((i) => i.sharedWith && i.status === 'choisi')}
+                onJoin={(seat, itemId) => socket.emit(MSG.SHARE_JOIN, { tableId, seat, itemId })}
+              />
               <SendHub
                 topSeats={topSeats}
                 bottomSeats={bottomSeats}
@@ -324,9 +356,10 @@ function SendHub({ topSeats, bottomSeats, clients, ready, validated, total, onSe
   )
 }
 
-// Les plats à partager, au milieu de la table. Chacun fait glisser l'assiette
-// vers sa zone pour la partager : le prix est divisé entre ceux qui la prennent.
-function SharePlates({ items, onJoin }) {
+// Les plats à partager, au milieu de la table, une fois de chaque côté du bouton
+// d'envoi pour que les places d'en face les aient aussi sous la main. Chacun fait
+// glisser l'assiette vers sa zone : le prix est divisé entre ceux qui la prennent.
+function SharePlates({ items, onJoin, flipped }) {
   const [drag, setDrag] = useState(null)
   const start = useRef(null)
   if (items.length === 0) return null
@@ -348,7 +381,7 @@ function SharePlates({ items, onJoin }) {
   }
 
   return (
-    <div className="v4-shares">
+    <div className={'v4-shares' + (flipped ? ' flipped' : '')}>
       {items.map((item) => {
         const dish = findDish(item.dishId)
         const n = item.sharedWith.length
@@ -365,12 +398,13 @@ function SharePlates({ items, onJoin }) {
               <img src={dishPhoto(item.dishId)} alt="" draggable={false} />
               <span className="v4-share-count">{n} <PeopleIcon /></span>
             </button>
-            <span className="v4-share-hint" aria-hidden="true"><span className="flipped">Glissez chez vous</span><span>Glissez chez vous</span></span>
+            <span className="v4-share-hint" aria-hidden="true">Glissez chez vous</span>
           </div>
         )
       })}
-      {drag && (
-        <img className="v4-share-ghost" src={dishPhoto(drag.dishId)} alt="" style={{ left: drag.x, top: drag.y }} />
+      {drag && createPortal(
+        <img className="v4-share-ghost" src={dishPhoto(drag.dishId)} alt="" style={{ left: drag.x, top: drag.y }} />,
+        document.body,
       )}
     </div>
   )
@@ -423,8 +457,10 @@ function waveTitle(categories) {
   return names + (waves.every((w) => w.f) ? ' sont prêtes' : ' sont prêts')
 }
 
-// La table en mode repas : neutre, lisible des deux côtés, avec seulement l'appel du serveur.
-function MealMode({ tableId, items, assistance, connected, drinksSent, paid, clients, service, onDrinks, onCall, onFinish, onReopen }) {
+// La table en mode repas. Pendant le repas, les assiettes occupent le milieu de la table :
+// tout ce qu'on peut toucher est donc sur les bords, devant chaque place, et répété pour
+// chaque convive. Le milieu ne garde qu'un repère discret par place.
+function MealMode({ tableId, topSeats, bottomSeats, occupied = [], items, assistance, connected, drinksSent, paid, clients, service, onDrinks, onCall, onFinish, onReopen }) {
   const categoryOf = (it) => findDish(it.dishId)?.category
   // Une vague est prête quand un de ses plats attend d'être servi.
   const readyWaves = CATEGORIES.filter((c) => items.some((it) => categoryOf(it) === c && it.status === 'pret'))
@@ -466,44 +502,45 @@ function MealMode({ tableId, items, assistance, connected, drinksSent, paid, cli
     tone = 'cook'
   }
 
-  // Une moitié de la table : la même chose pour chaque côté.
-  const side = (flipped) => (
-    <div className={'meal-side' + (flipped ? ' flipped' : '')} aria-hidden={flipped ? 'true' : undefined}>
-      <div className="meal-side-actions">
-        <button className="meal-call" disabled={!connected || assistance} onClick={onCall}>
-          <BellIcon />
-          <span>{assistance ? 'Serveur appelé' : 'Appeler le serveur'}</span>
-        </button>
-        <button className={'meal-drinks' + (drinksSent ? ' sent' : '')} disabled={!connected} onClick={onDrinks}>
-          <DrinkIcon />
-          <span>Boissons</span>
-        </button>
+  const icon = tone === 'ready' ? '✦' : tone === 'cook' ? '♨' : tone === 'done' ? '✓' : '❧'
+
+  // La barre d'une place, collée au bord de la table devant le client.
+  const edge = (seat, flipped) => !occupied.includes(seat) ? <div key={seat} /> : (
+    <div key={seat} className={'v4-edge' + (flipped ? ' flipped' : '')} aria-hidden={flipped ? 'true' : undefined}>
+      <div className={'v4-edge-status ' + tone}>
+        <span className="v4-edge-icon" aria-hidden="true">{icon}</span>
+        <span className="v4-edge-text"><strong>{title}</strong><span>{caption}</span></span>
       </div>
-      {canFinish && <button className="meal-reopen" disabled={!connected} onClick={onFinish}>Nous avons terminé · Débarrasser</button>}
-      {requestedClear && <span className="meal-finished-wait">Débarrassage demandé</span>}
-      {!finished && <button className="meal-reopen" onClick={onReopen}>Commander autre chose</button>}
+      <div className="v4-edge-actions">
+        <button className={'v4-edge-btn bell' + (assistance ? ' on' : '')} disabled={!connected || assistance} onClick={onCall}>
+          <BellIcon /><span>{assistance ? 'Appelé' : 'Serveur'}</span>
+        </button>
+        <button className={'v4-edge-btn' + (drinksSent ? ' on' : '')} disabled={!connected} onClick={onDrinks}>
+          <DrinkIcon /><span>Boissons</span>
+        </button>
+        {canFinish && (
+          <button className="v4-edge-btn done" disabled={!connected} onClick={onFinish}>
+            <span aria-hidden="true">✓</span><span>Terminé</span>
+          </button>
+        )}
+        {!finished && (
+          <button className="v4-edge-btn" onClick={onReopen}>
+            <span aria-hidden="true">＋</span><span>Commander</span>
+          </button>
+        )}
+      </div>
     </div>
   )
 
   return (
-    <div className={'tabletop meal-mode ' + tone}>
+    <div className={'tabletop meal-mode v4-meal ' + tone}>
       <ConnectionBadge connected={connected} />
-      {side(true)}
-      <div className="meal-center" role="status" aria-live="polite">
-        <div className={'table-order-medallion two-way meal-medallion' + (tone === 'ready' ? ' table-order-medallion-ready' : '')}>
-          <MedallionHalf flipped>
-            <strong>{title}</strong>
-            <span className="table-medallion-caption">{caption}</span>
-          </MedallionHalf>
-          <span className="table-medallion-icon" aria-hidden="true">{tone === 'ready' ? '✦' : tone === 'cook' ? '♨' : tone === 'done' ? '✓' : '❧'}</span>
-          <MedallionHalf>
-            <strong>{title}</strong>
-            <span className="table-medallion-caption">{caption}</span>
-          </MedallionHalf>
-        </div>
-        <p className="meal-table">Table {tableId} · COMCLICK</p>
+      <div className="v4-edges top">{topSeats.map((s) => edge(s, true))}</div>
+      <div className="v4-meal-middle" aria-hidden="true">
+        <div className="v4-plates">{topSeats.map((s) => <span key={s} className={occupied.includes(s) ? 'v4-plate-mark' : ''} />)}</div>
+        <div className="v4-plates">{bottomSeats.map((s) => <span key={s} className={occupied.includes(s) ? 'v4-plate-mark' : ''} />)}</div>
       </div>
-      {side(false)}
+      <div className="v4-edges bottom">{bottomSeats.map((s) => edge(s, false))}</div>
     </div>
   )
 }

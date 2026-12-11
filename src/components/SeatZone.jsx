@@ -56,7 +56,6 @@ export default function SeatZone({ seat, client, items, shared = [], flipped, ro
               client={client}
               items={items.filter((i) => findDish(i.dishId)?.category === category)}
               picks={picks.filter((id) => findDish(id)?.category === category)}
-              roundOpen={roundOpen}
               actions={actions}
             />
           ))}
@@ -89,46 +88,51 @@ export default function SeatZone({ seat, client, items, shared = [], flipped, ro
   )
 }
 
-// Une case : le plat retenu en grand, et sous elle les plats présélectionnés de la même catégorie.
-function Course({ category, seat, client, items, picks, roundOpen, actions }) {
-  const chosen = items.find((i) => i.status === 'choisi')
-  const sent = items.filter((i) => i.status !== 'choisi').at(-1)
-  const shown = chosen ?? sent
-  const dish = shown && findDish(shown.dishId)
-  const locked = chosen && isPending(chosen)
+// Une case : les plats retenus (un ou plusieurs), et sous elle les plats présélectionnés
+// de la même catégorie. Toucher un plat présélectionné l'ajoute, le toucher encore le retire.
+function Course({ category, seat, client, items, picks, actions }) {
+  const chosen = items.filter((i) => i.status === 'choisi')
+  const sent = items.filter((i) => i.status !== 'choisi')
+  const shown = chosen.length ? chosen : sent
 
   return (
-    <div className={'v4-course' + (shown ? ' filled' : '')}>
-      <div className="v4-course-label">{SHORT[category] ?? category}</div>
+    <div className={'v4-course' + (shown.length ? ' filled' : '')}>
+      <div className="v4-course-label">
+        {SHORT[category] ?? category}
+        {chosen.length > 1 && <span className="v4-course-count">×{chosen.length}</span>}
+      </div>
 
-      <div className={'v4-slot' + (chosen ? ' chosen' : sent ? ' sent' : '')}>
-        {dish ? (
-          <>
-            <img src={dishPhoto(dish.id)} alt="" />
-            <div className="v4-slot-text">
-              <span className="v4-slot-name">{dish.name}</span>
-              <span className="v4-slot-price">{dish.price} €</span>
+      <div className={'v4-slot' + (chosen.length ? ' chosen' : sent.length ? ' sent' : '') + (shown.length > 1 ? ' multi' : '')}>
+        {shown.length === 0 && <span className="v4-slot-empty">{picks.length ? 'Touchez un plat' : '—'}</span>}
+        {shown.map((it) => {
+          const dish = findDish(it.dishId)
+          const removable = it.status === 'choisi' && !isPending(it)
+          return (
+            <div key={it.id} className="v4-slot-dish">
+              <img src={dishPhoto(dish.id)} alt="" />
+              <div className="v4-slot-text">
+                <span className="v4-slot-name">{dish.name}</span>
+                <span className="v4-slot-price">{dish.price} €</span>
+              </div>
+              {removable && (
+                <button className="v4-remove" aria-label={'Retirer ' + dish.name} onClick={() => actions.remove(seat, it.id)}>✕</button>
+              )}
+              <SlotStatus item={it} editing={client.editing === it.id} />
             </div>
-            {chosen && !locked && (
-              <button className="v4-remove" aria-label={'Retirer ' + dish.name} onClick={() => actions.remove(seat, chosen.id)}>✕</button>
-            )}
-            <SlotStatus item={shown} editing={client.editing === shown.id} />
-          </>
-        ) : (
-          <span className="v4-slot-empty">{picks.length ? 'Touchez un plat' : '—'}</span>
-        )}
+          )
+        })}
       </div>
 
       {picks.length > 0 && (
         <div className="v4-picks">
           {picks.map((id) => {
             const d = findDish(id)
-            const isChosen = chosen?.dishId === id
+            const mine = chosen.find((i) => i.dishId === id)
             return (
               <button
                 key={id}
-                className={'v4-pick' + (isChosen ? ' on' : '')}
-                disabled={!!locked}
+                className={'v4-pick' + (mine ? ' on' : '')}
+                disabled={!!mine && isPending(mine)}
                 onClick={() => actions.choose(seat, id)}
               >
                 <img src={dishPhoto(id)} alt="" />
