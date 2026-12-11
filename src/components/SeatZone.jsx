@@ -9,13 +9,13 @@ import { isPending } from '../../shared/rules.js'
 
 const SHORT = { Entrées: 'Entrée', Plats: 'Plat', Desserts: 'Dessert' }
 
-export default function SeatZone({ seat, client, items, flipped, roundOpen, canValidate, qrUrl, actions }) {
+export default function SeatZone({ seat, client, items, shared = [], flipped, roundOpen, canValidate, qrUrl, actions }) {
   const cls = 'zone v4' + (flipped ? ' flipped' : '')
 
   // Pas encore de téléphone : le QR ouvre la carte sur le téléphone du client.
   if (!client?.clientId) {
     return (
-      <div className={cls + ' empty'}>
+      <div className={cls + ' empty'} data-seat={seat}>
         <div className="v4-qr">
           <QRCodeSVG value={qrUrl} size={112} bgColor="#fffdf8" fgColor="#4a3022" />
         </div>
@@ -30,11 +30,13 @@ export default function SeatZone({ seat, client, items, flipped, roundOpen, canV
 
   const picks = client.picks ?? []
   const drafts = items.filter((i) => i.status === 'choisi')
-  const total = drafts.reduce((sum, i) => sum + findDish(i.dishId).price, 0)
-  const nothingYet = picks.length === 0 && items.length === 0
+  const sharedDrafts = shared.filter((i) => i.status === 'choisi')
+  const total = Math.round((drafts.reduce((sum, i) => sum + findDish(i.dishId).price, 0)
+    + sharedDrafts.reduce((sum, i) => sum + findDish(i.dishId).price / i.sharedWith.length, 0)) * 100) / 100
+  const nothingYet = picks.length === 0 && items.length === 0 && shared.length === 0
 
   return (
-    <div className={cls + ' on' + (client.validated ? ' validated' : '')}>
+    <div className={cls + ' on' + (client.validated ? ' validated' : '')} data-seat={seat}>
       <div className="v4-head">
         <span className="v4-seat-name">Place {seat}</span>
       </div>
@@ -62,7 +64,16 @@ export default function SeatZone({ seat, client, items, flipped, roundOpen, canV
       )}
 
       <div className="v4-foot">
-        <span className="v4-total">{drafts.length > 0 ? `${total} €` : ''}</span>
+        <span className="v4-total">{drafts.length + sharedDrafts.length > 0 ? `${String(total).replace('.', ',')} €` : ''}</span>
+        {shared.map((it) => (
+          <span key={it.id} className="v4-shared-chip">
+            <img src={dishPhoto(it.dishId)} alt="" />
+            <span>÷{it.sharedWith.length}</span>
+            {it.status === 'choisi' && !isPending(it) && (
+              <button aria-label={'Ne plus partager ' + findDish(it.dishId).name} onClick={() => actions.leaveShare(seat, it.id)}>✕</button>
+            )}
+          </span>
+        ))}
         {!canValidate && <span className="v4-wait"><ClockIcon /> Une demande attend une réponse</span>}
         {roundOpen && (
           <button

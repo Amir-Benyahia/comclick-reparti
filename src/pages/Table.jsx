@@ -2,7 +2,7 @@
 // Comme la v1 : une zone par client sur les bords, deux en haut et deux en bas.
 // Chaque client présélectionne sur son téléphone et fait son choix final dans sa zone.
 // Le centre montre qui a validé et sert à envoyer la commande en cuisine.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { socket, useJoin, useMessage } from '../socket.js'
 import { MSG } from '../../shared/messages.js'
@@ -19,6 +19,8 @@ export default function Table() {
   const [table, setTable] = useState(null)
   const [ip, setIp] = useState(location.hostname)
   const [justSent, setJustSent] = useState(false)
+  // Le récap montré quelques secondes après l'envoi : les plats de chaque place partent vers le centre.
+  const [recap, setRecap] = useState(null)
   // Le client peut rouvrir les zones depuis le mode repas pour recommander.
   const [reopened, setReopened] = useState(false)
   const [drinksSide, setDrinksSide] = useState(null)
@@ -60,12 +62,14 @@ export default function Table() {
     choose: (seat, dishId) => socket.emit(MSG.ORDER_CHOOSE, { tableId, seat, dishId }),
     remove: (seat, itemId) => socket.emit(MSG.ORDER_REMOVE, { tableId, seat, itemId }),
     validate: (seat, validated) => socket.emit(MSG.SEAT_VALIDATE, { tableId, seat, validated }),
+    leaveShare: (seat, itemId) => socket.emit(MSG.SHARE_LEAVE, { tableId, seat, itemId }),
   }
 
   function send() {
+    setRecap(table.items.filter((i) => i.status === 'choisi'))
     socket.emit(MSG.ORDER_SEND, { tableId })
     setJustSent(true)
-    setTimeout(() => setJustSent(false), 3000)
+    setTimeout(() => { setJustSent(false); setRecap(null) }, 3600)
   }
 
   // Si la table est couplée, le compteur et le bouton valent pour les deux tables.
@@ -111,6 +115,8 @@ export default function Table() {
           assistance={!!table.assistance}
           connected={connected}
           drinksSent={drinksSent}
+          paid={paid}
+          clients={clients}
           onDrinks={() => setDrinksSide('all')}
           onCall={call}
           service={table.service}
@@ -139,7 +145,8 @@ export default function Table() {
     <SeatZone
       seat={seat}
       client={table.clients.find((c) => c.seat === seat)}
-      items={table.items.filter((i) => i.seat === seat)}
+      items={table.items.filter((i) => i.seat === seat && !i.sharedWith)}
+      shared={table.items.filter((i) => i.sharedWith?.includes(seat))}
       flipped={flipped}
       roundOpen={roundOpen}
       canValidate={canValidate(table, seat)}
@@ -169,15 +176,21 @@ export default function Table() {
         </div>
         <div className="center-action">
           {choosing ? (
-            <SendHub
-              topSeats={topSeats}
-              bottomSeats={bottomSeats}
-              clients={table.clients}
-              ready={ready}
-              validated={validated}
-              total={clients}
-              onSend={send}
-            />
+            <div className="v4-center-mid">
+              <SendHub
+                topSeats={topSeats}
+                bottomSeats={bottomSeats}
+                clients={table.clients}
+                ready={ready}
+                validated={validated}
+                total={clients}
+                onSend={send}
+              />
+              <SharePlates
+                items={table.items.filter((i) => i.sharedWith && i.status === 'choisi')}
+                onJoin={(seat, itemId) => socket.emit(MSG.SHARE_JOIN, { tableId, seat, itemId })}
+              />
+            </div>
           ) : orderWaiting ? (
             <div className="table-order-medallion two-way" role="status" aria-live="polite">
               {/* Le texte est écrit deux fois : une moitié tournée pour les places d'en face. */}
@@ -242,6 +255,38 @@ export default function Table() {
           onSent={handleDrinksSent}
         />
       )}
+
+      {recap && <Recap items={recap} topSeats={topSeats} bottomSeats={bottomSeats} />}
+    </div>
+  )
+}
+
+// Le récap après l'envoi : chaque place voit ses plats glisser vers le centre de la table,
+// puis le médaillon confirme que la commande part en cuisine.
+function Recap({ items, topSeats, bottomSeats }) {
+  const seatRow = (seats, row) => (
+    <div className={'v4-recap-row ' + row}>
+      {seats.map((seat) => {
+        const mine = items.filter((i) => i.seat === seat)
+        return (
+          <div key={seat} className="v4-recap-seat">
+            {mine.map((it, n) => (
+              <img key={it.id} src={dishPhoto(it.dishId)} alt="" style={{ animationDelay: `${0.5 + n * 0.15}s` }} />
+            ))}
+          </div>
+        )
+      })}
+    </div>
+  )
+  return (
+    <div className="v4-recap" role="status" aria-live="polite">
+      {seatRow(topSeats, 'top')}
+      <div className="table-order-medallion two-way v4-recap-medallion">
+        <MedallionHalf flipped><strong>Commande envoyée</strong><span className="table-medallion-caption">{items.length} plats en cuisine</span></MedallionHalf>
+        <span className="table-medallion-icon" aria-hidden="true">✓</span>
+        <MedallionHalf><strong>Commande envoyée</strong><span className="table-medallion-caption">{items.length} plats en cuisine</span></MedallionHalf>
+      </div>
+      {seatRow(bottomSeats, 'bottom')}
     </div>
   )
 }
@@ -276,6 +321,66 @@ function SendHub({ topSeats, bottomSeats, clients, ready, validated, total, onSe
       </button>
       {bottomSeats.map((s, i) => dot(s, 'bottom', i, bottomSeats.length))}
     </div>
+  )
+}
+
+// Les plats à partager, au milieu de la table. Chacun fait glisser l'assiette
+// vers sa zone pour la partager : le prix est divisé entre ceux qui la prennent.
+function SharePlates({ items, onJoin }) {
+  const [drag, setDrag] = useState(null)
+  const start = useRef(null)
+  if (items.length === 0) return null
+
+  function down(e, item) {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    start.current = { x: e.clientX, y: e.clientY }
+    setDrag({ id: item.id, dishId: item.dishId, x: e.clientX, y: e.clientY, pointer: e.pointerId })
+  }
+  function move(e) {
+    if (drag?.pointer === e.pointerId) setDrag({ ...drag, x: e.clientX, y: e.clientY })
+  }
+  function up(e) {
+    if (drag?.pointer !== e.pointerId) return
+    const zone = document.elementsFromPoint(e.clientX, e.clientY)
+      .map((el) => el.closest?.('[data-seat]')).find(Boolean)
+    if (zone) onJoin(Number(zone.dataset.seat), drag.id)
+    setDrag(null)
+  }
+
+  return (
+    <div className="v4-shares">
+      {items.map((item) => {
+        const dish = findDish(item.dishId)
+        const n = item.sharedWith.length
+        return (
+          <div key={item.id} className="v4-share">
+            <button
+              className={'v4-share-plate' + (drag?.id === item.id ? ' lifted' : '')}
+              onPointerDown={(e) => down(e, item)}
+              onPointerMove={move}
+              onPointerUp={up}
+              onPointerCancel={() => setDrag(null)}
+              aria-label={'Partager ' + dish.name + ' : glissez vers votre zone'}
+            >
+              <img src={dishPhoto(item.dishId)} alt="" draggable={false} />
+              <span className="v4-share-count">{n} <PeopleIcon /></span>
+            </button>
+            <span className="v4-share-hint" aria-hidden="true"><span className="flipped">Glissez chez vous</span><span>Glissez chez vous</span></span>
+          </div>
+        )
+      })}
+      {drag && (
+        <img className="v4-share-ghost" src={dishPhoto(drag.dishId)} alt="" style={{ left: drag.x, top: drag.y }} />
+      )}
+    </div>
+  )
+}
+
+function PeopleIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M16 4.6a3.2 3.2 0 0 1 0 6.3M18 14.3c1.9.8 3 2.9 3 5.7" />
+    </svg>
   )
 }
 
@@ -319,7 +424,7 @@ function waveTitle(categories) {
 }
 
 // La table en mode repas : neutre, lisible des deux côtés, avec seulement l'appel du serveur.
-function MealMode({ tableId, items, assistance, connected, drinksSent, service, onDrinks, onCall, onFinish, onReopen }) {
+function MealMode({ tableId, items, assistance, connected, drinksSent, paid, clients, service, onDrinks, onCall, onFinish, onReopen }) {
   const categoryOf = (it) => findDish(it.dishId)?.category
   // Une vague est prête quand un de ses plats attend d'être servi.
   const readyWaves = CATEGORIES.filter((c) => items.some((it) => categoryOf(it) === c && it.status === 'pret'))
@@ -342,9 +447,13 @@ function MealMode({ tableId, items, assistance, connected, drinksSent, service, 
   } else if (canFinish) {
     title = 'Bon appétit'
     caption = 'Quand vous avez terminé, demandez à débarrasser.'
+  } else if (finished && clients > 0 && paid === clients) {
+    title = 'Addition réglée'
+    caption = 'Merci et à bientôt chez COMCLICK.'
+    tone = 'done'
   } else if (finished) {
     title = 'Merci pour votre visite'
-    caption = 'Le serveur va libérer la table.'
+    caption = paid > 0 ? `L'addition est sur vos téléphones · ${paid} / ${clients} réglé` : "L'addition est sur vos téléphones."
     tone = 'done'
   } else if (readyWaves.length > 0) {
     title = waveTitle(readyWaves)

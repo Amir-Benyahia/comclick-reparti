@@ -10,7 +10,7 @@ import { useParams } from 'react-router-dom'
 import { socket, useJoin, useMessage } from '../socket.js'
 import { MSG } from '../../shared/messages.js'
 import { CATEGORIES, MENU, findDish, dishPhoto, modsSummary, dishWarnings, DIETS } from '../../shared/menu.js'
-import { isPending, billOf, tableBillOf, drinksBillOf } from '../../shared/rules.js'
+import { isPending, billOf, tableBillOf, drinksBillOf, shareOf } from '../../shared/rules.js'
 import ItemStatus from '../components/ItemStatus.jsx'
 import RequestStatus from '../components/RequestStatus.jsx'
 import './mobile.css'
@@ -69,7 +69,8 @@ export default function Mobile() {
   }
 
   const me = table?.clients.find((c) => c.seat === seat)
-  const myItems = table?.items.filter((i) => i.seat === seat) ?? []
+  // Ses plats, et les plats partagés auxquels il participe.
+  const myItems = table?.items.filter((i) => (i.sharedWith ? i.sharedWith.includes(seat) : i.seat === seat)) ?? []
   const myDrinkLines = (table?.drinkOrders ?? []).flatMap((o) =>
     o.items
       .filter((it) => (it.seat ?? o.seat) === seat)
@@ -78,7 +79,16 @@ export default function Mobile() {
   const myDrinksCount = myDrinkLines.reduce((sum, it) => sum + (it.qty ?? 1), 0)
   const editingItem = me?.editing ? myItems.find((i) => i.id === me.editing) : null
   const drafts = myItems.filter((i) => i.status === 'choisi')
-  const total = Math.round((myItems.reduce((sum, i) => sum + findDish(i.dishId).price, 0) + drinksBillOf(table, seat)) * 100) / 100
+  const total = Math.round((myItems.reduce((sum, i) => sum + shareOf(i, seat, findDish(i.dishId).price), 0) + drinksBillOf(table, seat)) * 100) / 100
+  const openShares = table?.items.filter((i) => i.sharedWith && i.status === 'choisi') ?? []
+  // Fin du repas : tout est servi, desserts compris. Le téléphone passe à l'addition.
+  const mealDone = myItems.length > 0 && myItems.every((i) => i.status === 'servi')
+    && (table?.items ?? []).some((i) => findDish(i.dishId)?.category === 'Desserts')
+  const billShown = useRef(false)
+  useEffect(() => {
+    if (mealDone && !billShown.current) { billShown.current = true; setTab('commande') }
+  }, [mealDone])
+  const proposeShare = (dishId) => socket.emit(MSG.SHARE_PROPOSE, { tableId, clientId, dishId })
   // Les autres places de la table, pour voir ce que commande tout le groupe.
   const otherSeats = [...new Set([
     ...(table?.clients ?? []).map((c) => c.seat),
@@ -113,6 +123,8 @@ export default function Mobile() {
     step = { label: 'En cuisine', tone: 'cook' }
   } else if (myItems.some((i) => i.status === 'pret')) {
     step = { label: 'Prêt, le serveur arrive', tone: 'ok' }
+  } else if (mealDone) {
+    step = { label: me?.paid ? 'Payé, merci !' : 'Repas terminé · addition prête', tone: 'ok' }
   } else if (myItems.length > 0) {
     step = { label: 'Bon appétit', tone: 'ok' }
   } else if (myDrinkLines.some((it) => !it.served)) {
@@ -151,7 +163,12 @@ export default function Mobile() {
       {seat && tab === 'carte' && (
         <main className="phone-main">
           {added && (
-            <div className="phone-toast" role="status">{findDish(added.dishId).name} choisi sur la table</div>
+            <div className="phone-toast" role="status">
+              {added.sharedWith ? `Vous partagez : ${findDish(added.dishId).name}` : `${findDish(added.dishId).name} choisi sur la table`}
+            </div>
+          )}
+          {mealDone && !me?.paid && (
+            <button className="phone-bill-ready" onClick={() => setTab('commande')}>L'addition est prête <span aria-hidden="true">→</span></button>
           )}
           <DietCard
             diets={diets} allergies={allergies} saved={dietSaved} open={dietOpen}
@@ -189,6 +206,10 @@ export default function Mobile() {
                     <div className="phone-menu-foot">
                       <span className="phone-menu-price">{d.price} €</span>
                       {onTable && <span className="phone-menu-ontable">Sur la table ✓</span>}
+                      <button className="phone-share" disabled={!connected || openShares.some((i) => i.dishId === d.id)}
+                        onClick={() => proposeShare(d.id)} aria-label={'Proposer ' + d.name + ' à partager'}>
+                        {openShares.some((i) => i.dishId === d.id) ? '⇄ Proposé' : '⇄ Partager'}
+                      </button>
                       <button className={'phone-pick' + (picked ? ' on' : '')} disabled={!connected} onClick={() => togglePick(d.id)}
                         aria-pressed={picked}>
                         {picked ? '♥ Ajouté' : '♡ Ajouter'}
@@ -233,7 +254,7 @@ export default function Mobile() {
               {myItems.map((it) => {
                 const dish = findDish(it.dishId)
                 const warnings = warningsOf(it)
-                const editable = it.status === 'choisi' && !isPending(it)
+                const editable = it.status === 'choisi' && !isPending(it) && it.seat === seat
                 return (
                   <li key={it.id} className={'phone-dish' + (warnings.length > 0 ? ' warn' : '') + (added?.id === it.id ? ' fresh' : '')}>
                     <div className="phone-dish-main">
@@ -241,7 +262,7 @@ export default function Mobile() {
                       <div className="phone-dish-text">
                         <p className="phone-dish-name">{dish.name}</p>
                         <p className="phone-dish-meta">
-                          {dish.price} €
+                          {it.sharedWith ? `${fmtPrice(shareOf(it, seat, dish.price))} · partagé à ${it.sharedWith.length}` : `${dish.price} €`}
                           {it.status !== 'choisi' && <ItemStatus status={it.status} />}
                         </p>
                       </div>

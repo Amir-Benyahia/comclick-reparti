@@ -38,3 +38,10 @@
 .phone-pick.on { background: var(--ph-terra); border-color: var(--ph-terra); color: #fff; }
 
 .phone-dish-photo { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+.phone-share { min-height: 38px; padding: 7px 11px; border-radius: 999px; background: transparent; color: #6e5646; border: 1px solid var(--ph-line); font-size: .8rem; }
+.phone-share:disabled { color: var(--ph-olive); border-color: #c9d6bd; opacity: 1; }
+.phone-menu-foot { flex-wrap: wrap; }
+.phone-menu-foot .phone-share { margin-left: auto; }
+.phone-menu-foot .phone-share + .phone-pick { margin-left: 0; }
+.phone-bill-ready { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-radius: 14px;
+  background: #e2ebdc; color: #3f5f36; font-weight: 600; font-size: .9rem; border: 0; text-align: left; }

@@ -40,11 +40,18 @@ export function drinksBillOf(table, seat = null) {
   )
 }
 
-// Ce que doit un client : ses plats déjà envoyés en cuisine + ses boissons commandées.
+// Un plat partagé (sharedWith) est divisé entre ceux qui le partagent.
+export function shareOf(item, seat, price) {
+  if (item.sharedWith?.length) return item.sharedWith.includes(seat) ? price / item.sharedWith.length : 0
+  return item.seat === seat ? price : 0
+}
+
+// Ce que doit un client : ses plats déjà envoyés en cuisine (sa part des plats partagés)
+// + ses boissons commandées.
 export function billOf(table, seat, priceOf) {
   const dishes = (table?.items ?? [])
-    .filter((i) => i.seat === seat && i.status !== 'choisi')
-    .reduce((sum, i) => sum + priceOf(i.dishId), 0)
+    .filter((i) => i.status !== 'choisi')
+    .reduce((sum, i) => sum + shareOf(i, seat, priceOf(i.dishId)), 0)
   return Math.round((dishes + drinksBillOf(table, seat)) * 100) / 100
 }
 

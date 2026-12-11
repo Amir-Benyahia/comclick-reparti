@@ -16,6 +16,9 @@ export const MSG = {
   DIET_SET: 'diet:set', // le téléphone envoie régimes et allergies : { tableId, clientId, diets, allergies }
   PICK_TOGGLE: 'pick:toggle', // le téléphone met ou retire un plat de sa présélection : { tableId, clientId, dishId }
   ORDER_CHOOSE: 'order:choose', // la table met un plat présélectionné dans sa case (entrée, plat, dessert) : { tableId, seat, dishId }
+  SHARE_PROPOSE: 'share:propose', // le téléphone propose un plat à partager, il arrive au centre de la table : { tableId, clientId, dishId }
+  SHARE_JOIN: 'share:join', // un client glisse le plat partagé vers sa zone : { tableId, seat, itemId }
+  SHARE_LEAVE: 'share:leave', // il ne le partage plus : { tableId, seat, itemId }
   EDIT_START: 'edit:start', // bouton Modifier sur le téléphone : { tableId, seat, itemId }
   EDIT_CANCEL: 'edit:cancel', // le client abandonne la modification : { tableId, seat }
   EDIT_REQUEST: 'edit:request', // le téléphone envoie la modification : { tableId, clientId, itemId, mods }

@@ -27,7 +27,8 @@ const activeCourse = table => table.service?.category ?? orderedCourses(table)[0
 //   announced : les régimes donnés à la réservation (privé, pour la cuisine)
 // Un client : { seat, validated, clientId (téléphone lié ou null), diets, allergies, editing, paid, picks }
 //   picks : les plats présélectionnés sur le téléphone, montrés dans sa zone sur la table
-// Un plat :   { id, dishId, seat, status, mods, request }
+// Un plat :   { id, dishId, seat, status, mods, request, sharedWith }
+//   sharedWith : pour un plat à partager, les places qui le partagent (le prix est divisé)
 //   status  : choisi -> envoye -> preparation -> pret -> servi
 //   request : la demande de modification { mods, status, deadline }
 //             status : serveur (le serveur doit répondre), en_attente (transmise à la cuisine),
@@ -499,7 +500,7 @@ io.on('connection', (socket) => {
     const client = getClient(table, seat)
     const dish = findDish(dishId)
     if (!client || !dish) return
-    const current = table.items.find((i) => i.seat === seat && i.status === 'choisi' && courseOf(i) === dish.category)
+    const current = table.items.find((i) => i.seat === seat && i.status === 'choisi' && !i.sharedWith && courseOf(i) === dish.category)
     if (current && isPending(current)) return
     if (current) {
       table.items = table.items.filter((i) => i.id !== current.id)
@@ -579,6 +580,40 @@ io.on('connection', (socket) => {
     client.picks = client.picks.includes(dishId)
       ? client.picks.filter((id) => id !== dishId)
       : [...client.picks, dishId].slice(-12)
+    sendTable(tableId)
+  })
+
+  // Partage : un client propose un plat depuis son téléphone, il arrive au centre de la table.
+  // Les autres le glissent vers leur zone pour le partager, le prix est divisé entre eux.
+  socket.on(MSG.SHARE_PROPOSE, ({ tableId, clientId, dishId }) => {
+    const table = tables[tableId]
+    const client = table?.clients.find((c) => c.clientId === clientId)
+    if (!client || !findDish(dishId)) return
+    const open = table.items.filter((i) => i.sharedWith && i.status === 'choisi')
+    if (open.some((i) => i.dishId === dishId) || open.length >= 4) return
+    table.items.push({ id: Date.now() + Math.random(), dishId, seat: client.seat, status: 'choisi', mods: null, request: null, sharedWith: [client.seat] })
+    client.validated = false
+    sendTable(tableId)
+  })
+
+  socket.on(MSG.SHARE_JOIN, ({ tableId, seat, itemId }) => {
+    const table = tables[tableId]
+    const client = getClient(table, seat)
+    const item = table?.items.find((i) => i.id === itemId)
+    if (!client?.clientId || !item?.sharedWith || item.status !== 'choisi' || item.sharedWith.includes(seat)) return
+    item.sharedWith = [...item.sharedWith, seat].sort((a, b) => a - b)
+    for (const c of table.clients) if (item.sharedWith.includes(c.seat)) c.validated = false
+    sendTable(tableId)
+  })
+
+  socket.on(MSG.SHARE_LEAVE, ({ tableId, seat, itemId }) => {
+    const table = tables[tableId]
+    const item = table?.items.find((i) => i.id === itemId)
+    if (!item?.sharedWith?.includes(seat) || item.status !== 'choisi' || isPending(item)) return
+    item.sharedWith = item.sharedWith.filter((s) => s !== seat)
+    if (item.sharedWith.length === 0) table.items = table.items.filter((i) => i.id !== itemId)
+    else if (item.seat === seat) item.seat = item.sharedWith[0]
+    for (const c of table.clients) if (c.seat === seat || item.sharedWith.includes(c.seat)) c.validated = false
     sendTable(tableId)
   })
 
