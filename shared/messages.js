@@ -11,6 +11,7 @@ export const MSG = {
   ORDER_REMOVE: 'order:remove', // la table retire un plat pas encore envoyé : { tableId, seat, itemId }
   SEAT_VALIDATE: 'seat:validate', // un client valide (ou dévalide) dans sa zone : { tableId, seat, validated }
   ORDER_SEND: 'order:send', // le bouton du centre envoie la commande en cuisine : { tableId }
+  ORDER_SEND_SEAT: 'order:send-seat', // pendant le repas, un client envoie seul ce qu'il recommande depuis sa zone : { tableId, seat }
 
   CLIENT_JOIN: 'client:join', // le téléphone se lie à sa place (QR de la zone) : { tableId, seat, clientId }
   DIET_SET: 'diet:set', // le téléphone envoie régimes et allergies : { tableId, clientId, diets, allergies }

@@ -165,7 +165,7 @@ function SlotStatus({ item, editing }) {
 
 const STATUS = { envoye: 'En cuisine', preparation: 'En préparation', pret: 'Prêt', servi: 'Servi' }
 
-function PhoneIcon({ big }) {
+export function PhoneIcon({ big }) {
   const s = big ? 34 : 16
   return (
     <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -183,7 +183,7 @@ function CheckIcon() {
   )
 }
 
-function ClockIcon() {
+export function ClockIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
       <circle cx="12" cy="12" r="9" />

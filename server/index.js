@@ -554,6 +554,24 @@ io.on('connection', (socket) => {
     sendTable(tableId)
   })
 
+  // Pendant le repas, un client recommande seul depuis sa zone (un dessert, un autre plat).
+  // Pas besoin que toute la table valide : seuls ses plats choisis partent en cuisine.
+  socket.on(MSG.ORDER_SEND_SEAT, ({ tableId, seat }) => {
+    const table = tables[tableId]
+    const client = getClient(table, seat)
+    const mine = table?.items.filter((i) => i.seat === seat && i.status === 'choisi') ?? []
+    if (!client || mine.length === 0 || mine.some(isPending)) return
+    for (const item of mine) { item.status = 'envoye'; item.sentAt = Date.now() }
+    if (!table.service || table.service.done) {
+      const next = orderedCourses(table).find((c) => mine.some((i) => courseOf(i) === c))
+      if (next) table.service = { category: next, servedAt: null, finishedAt: null }
+    }
+    client.validated = false
+    client.editing = null
+    client.picks = []
+    sendTable(tableId)
+  })
+
   // ----- Téléphone -----
   socket.on(MSG.CLIENT_JOIN, ({ tableId, seat, clientId }, reply) => {
     const table = tables[tableId]
