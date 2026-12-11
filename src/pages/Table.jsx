@@ -9,6 +9,7 @@ import { canValidate } from '../../shared/rules.js'
 import { CATEGORIES, findDish } from '../../shared/menu.js'
 import ConnectionBadge from '../components/ConnectionBadge.jsx'
 import SeatZone from '../components/SeatZone.jsx'
+import DrinksModal from '../components/DrinksModal.jsx'
 
 export default function Table() {
   const tableId = Number(useParams().tableId)
@@ -18,6 +19,8 @@ export default function Table() {
   const [justSent, setJustSent] = useState(false)
   // Le client peut rouvrir les zones depuis le mode repas pour recommander.
   const [reopened, setReopened] = useState(false)
+  const [drinksSide, setDrinksSide] = useState(null)
+  const [drinksSent, setDrinksSent] = useState(false)
 
   useMessage(MSG.TABLE_STATE, setTable)
 
@@ -86,20 +89,42 @@ export default function Table() {
   // (entrées, plats, desserts) quand la cuisine l'a terminée.
   const mealMode = !roundOpen && !justSent && !reopened && table.items.length > 0
 
+  function handleDrinksSent() {
+    setDrinksSide(null)
+    setDrinksSent(true)
+    setTimeout(() => setDrinksSent(false), 3000)
+  }
+
   if (mealMode) {
     const call = () => socket.emit(MSG.ASSIST_REQUEST, { tableId })
     const finish = () => socket.emit(MSG.COURSE_FINISHED, { tableId })
     return (
-      <MealMode
-        tableId={tableId}
-        items={table.items}
-        assistance={!!table.assistance}
-        connected={connected}
-        onCall={call}
-        service={table.service}
-        onFinish={finish}
-        onReopen={() => setReopened(true)}
-      />
+      <>
+        <MealMode
+          tableId={tableId}
+          items={table.items}
+          assistance={!!table.assistance}
+          connected={connected}
+          drinksSent={drinksSent}
+          onDrinks={() => setDrinksSide('all')}
+          onCall={call}
+          service={table.service}
+          onFinish={finish}
+          onReopen={() => setReopened(true)}
+        />
+        {drinksSide && (
+          <DrinksModal
+            tableId={tableId}
+            side={drinksSide}
+            seatCount={seatCount}
+            clients={table.clients}
+            drinkOrders={table.drinkOrders}
+            connected={connected}
+            onClose={() => setDrinksSide(null)}
+            onSent={handleDrinksSent}
+          />
+        )}
+      </>
     )
   }
 
@@ -125,8 +150,17 @@ export default function Table() {
       </div>
 
       <div className="center">
-        <div className="muted">
-          {linked ? <span className="linked">Tables {tableIds.join(' + ')} couplées</span> : `Table ${tableId}`}
+        <div className="center-left">
+          <TableQuickActions
+            connected={connected}
+            drinksSent={drinksSent}
+            assistance={!!table.assistance}
+            onDrinks={() => setDrinksSide('left')}
+            onCall={() => socket.emit(MSG.ASSIST_REQUEST, { tableId })}
+          />
+          <div className="muted">
+            {linked ? <span className="linked">Tables {tableIds.join(' + ')} couplées</span> : `Table ${tableId}`}
+          </div>
         </div>
         <div className="center-action">
           {roundOpen && !justSent && ready ? (
@@ -163,15 +197,19 @@ export default function Table() {
           )}
         </div>
         <div className="center-logo">
-          <button disabled={!connected || !!table.assistance} onClick={() => socket.emit(MSG.ASSIST_REQUEST, { tableId })}>
-            {table.assistance ? "Serveur appelé" : "Appeler le serveur"}
-          </button>
           {/* Le logo est écrit deux fois pour être lu des deux côtés de la table. */}
           <span className="logo-two-way">
             <span className="flipped" aria-hidden="true">COMCLICK</span>
             <span>COMCLICK</span>
           </span>
           <ConnectionBadge connected={connected} />
+          <TableQuickActions
+            connected={connected}
+            drinksSent={drinksSent}
+            assistance={!!table.assistance}
+            onDrinks={() => setDrinksSide('right')}
+            onCall={() => socket.emit(MSG.ASSIST_REQUEST, { tableId })}
+          />
         </div>
       </div>
 
@@ -179,6 +217,19 @@ export default function Table() {
         <div className={`row${bottomSeats.length === 1 ? ' single-seat' : ''}`}>
           {bottomSeats.map((seat) => <div className="table-seat-slot" key={seat}>{zone(seat, false)}</div>)}
         </div>
+      )}
+
+      {drinksSide && (
+        <DrinksModal
+          tableId={tableId}
+          side={drinksSide}
+          seatCount={seatCount}
+          clients={table.clients}
+          drinkOrders={table.drinkOrders}
+          connected={connected}
+          onClose={() => setDrinksSide(null)}
+          onSent={handleDrinksSent}
+        />
       )}
     </div>
   )
@@ -208,7 +259,7 @@ function waveTitle(categories) {
 }
 
 // La table en mode repas : neutre, lisible des deux côtés, avec seulement l'appel du serveur.
-function MealMode({ tableId, items, assistance, connected, service, onCall, onFinish, onReopen }) {
+function MealMode({ tableId, items, assistance, connected, drinksSent, service, onDrinks, onCall, onFinish, onReopen }) {
   const categoryOf = (it) => findDish(it.dishId)?.category
   // Une vague est prête quand un de ses plats attend d'être servi.
   const readyWaves = CATEGORIES.filter((c) => items.some((it) => categoryOf(it) === c && it.status === 'pret'))
@@ -249,9 +300,16 @@ function MealMode({ tableId, items, assistance, connected, service, onCall, onFi
   // Une moitié de la table : la même chose pour chaque côté.
   const side = (flipped) => (
     <div className={'meal-side' + (flipped ? ' flipped' : '')} aria-hidden={flipped ? 'true' : undefined}>
-      <button className="meal-call" disabled={!connected || assistance} onClick={onCall}>
-        {assistance ? 'Serveur appelé' : 'Appeler le serveur'}
-      </button>
+      <div className="meal-side-actions">
+        <button className="meal-call" disabled={!connected || assistance} onClick={onCall}>
+          <BellIcon />
+          <span>{assistance ? 'Serveur appelé' : 'Appeler le serveur'}</span>
+        </button>
+        <button className={'meal-drinks' + (drinksSent ? ' sent' : '')} disabled={!connected} onClick={onDrinks}>
+          <DrinkIcon />
+          <span>Boissons</span>
+        </button>
+      </div>
       {canFinish && <button className="meal-reopen" disabled={!connected} onClick={onFinish}>Nous avons terminé · Débarrasser</button>}
       {requestedClear && <span className="meal-finished-wait">Débarrassage demandé</span>}
       {!finished && <button className="meal-reopen" onClick={onReopen}>Commander autre chose</button>}
@@ -278,5 +336,54 @@ function MealMode({ tableId, items, assistance, connected, service, onCall, onFi
       </div>
       {side(false)}
     </div>
+  )
+}
+
+/**
+ * Raccourcis symétriques boissons et appel serveur affichés à gauche et à droite de la table.
+ */
+function TableQuickActions({ connected, drinksSent, assistance, onDrinks, onCall }) {
+  return (
+    <div className="table-center-actions">
+      <button
+        type="button"
+        className={'table-icon-btn drinks' + (drinksSent ? ' sent' : '')}
+        disabled={!connected}
+        onClick={onDrinks}
+        aria-label="Boissons"
+        title={drinksSent ? 'Boissons envoyées ✓' : 'Boissons'}
+      >
+        <DrinkIcon />
+      </button>
+      <button
+        type="button"
+        className={'table-icon-btn bell' + (assistance ? ' called' : '')}
+        disabled={!connected || assistance}
+        onClick={onCall}
+        aria-label={assistance ? 'Serveur appelé' : 'Appeler le serveur'}
+        title={assistance ? 'Serveur appelé' : 'Appeler le serveur'}
+      >
+        <BellIcon />
+      </button>
+    </div>
+  )
+}
+
+function DrinkIcon() {
+  return (
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M7 7h10l-1.2 13a1.5 1.5 0 0 1-1.5 1.3H9.7A1.5 1.5 0 0 1 8.2 20L7 7Z" />
+      <path d="M7.6 12h8.8" />
+      <path d="M13 7 15.5 2.5H18" />
+    </svg>
+  )
+}
+
+function BellIcon() {
+  return (
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    </svg>
   )
 }

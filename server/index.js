@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'node:http'
 import { networkInterfaces } from 'node:os'
 import { Server } from 'socket.io'
-import { findDish } from '../shared/menu.js'
+import { findDish, findDrink } from '../shared/menu.js'
 import { MSG, EDIT_DELAY_MS } from '../shared/messages.js'
 import { canSendGroup, canValidate, isPending } from '../shared/rules.js'
 import { TABLES, waiterFor, dateKey } from '../shared/booking.js'
@@ -32,7 +32,7 @@ const activeCourse = table => table.service?.category ?? orderedCourses(table)[0
 //             status : en_attente, acceptee, refusee, expiree
 const tables = {}
 function emptyTable(id, open = false, seatLimit = SEATS) {
-  return { id, open, seatLimit, clients: [], items: [], linked: null, announced: [], service: null }
+  return { id, open, seatLimit, clients: [], items: [], drinkOrders: [], linked: null, announced: [], service: null }
 }
 for (let id = 1; id <= TABLES; id++) tables[id] = emptyTable(id)
 restoreAccounts(resas.accounts)
@@ -692,6 +692,52 @@ io.on('connection', (socket) => {
     reply?.({ok: true})
   })
   // ----- Serveur -----
+  socket.on(MSG.DRINK_ORDER, ({ tableId, seat, items } = {}, reply) => {
+    const table = tables[tableId]
+    if (!table?.open || !socket.rooms.has('table:' + tableId)) return reply?.({ error: 'Table indisponible.' })
+    const maxSeats = table.seatLimit || SEATS
+    const parseSeat = (s) => {
+      const n = Number(s)
+      return Number.isInteger(n) && n >= 1 && n <= maxSeats ? n : null
+    }
+    const fallbackSeat = parseSeat(seat)
+    const merged = new Map()
+    for (const it of Array.isArray(items) ? items : []) {
+      const drink = findDrink(it?.drinkId)
+      const qty = Math.floor(Number(it?.qty) || 0)
+      const itemSeat = parseSeat(it?.seat) ?? fallbackSeat
+      if (!drink || qty <= 0 || !itemSeat) continue
+      const key = `${itemSeat}:${drink.id}`
+      const prev = merged.get(key)
+      merged.set(key, {
+        drinkId: drink.id,
+        name: drink.name,
+        qty: (prev?.qty ?? 0) + qty,
+        price: drink.price,
+        seat: itemSeat,
+      })
+    }
+    const valid = [...merged.values()]
+    if (!valid.length) return reply?.({ error: 'Aucune boisson sélectionnée ou place invalide.' })
+    table.drinkOrders.push({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      items: valid,
+      at: Date.now(),
+      served: false,
+    })
+    sendTable(tableId)
+    reply?.({ ok: true })
+  })
+
+  socket.on(MSG.DRINK_SERVED, ({ tableId, orderId } = {}, reply) => {
+    const table = tables[tableId]
+    const order = table?.drinkOrders?.find((o) => o.id === orderId && !o.served)
+    if (!owns(tableId) || !table?.open || !order) return reply?.({ error: 'Commande de boissons introuvable.' })
+    order.served = true
+    sendTable(tableId)
+    reply?.({ ok: true })
+  })
+
   socket.on(MSG.DISH_SERVED, ({ tableId, itemId }, reply) => {
     const item = tables[tableId]?.items.find((i) => i.id === itemId)
     if (!owns(tableId) || item?.status !== 'pret') return reply?.({error: 'Ce plat ne peut pas être servi.'})

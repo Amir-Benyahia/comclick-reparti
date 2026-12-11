@@ -11,6 +11,36 @@ const COURSES = ['Boissons', 'Entrées', 'Plats', 'Desserts']
 const courseItems = (t, c) => (t?.items ?? []).filter(i => i.status !== 'choisi' && findDish(i.dishId)?.category === c)
 const readyCourse = (t,c) => { const items=courseItems(t,c); return items.some(i=>i.status==='pret') && items.every(i=>['pret','servi'].includes(i.status)) }
 const readyLabel = c => c === 'Boissons' ? 'Boissons prêtes' : c === 'Plats' ? 'Plats prêts' : c === 'Desserts' ? 'Desserts prêts' : 'Entrées prêtes'
+function courseStatus(t, c) {
+  if (c === 'Boissons') {
+    const orders = t?.drinkOrders ?? []
+    if (!orders.length) return '—'
+    return orders.every((o) => o.served) ? 'Servi' : 'À servir'
+  }
+  const items = courseItems(t, c)
+  if (!items.length) return '—'
+  if (items.every((i) => i.status === 'servi')) return 'Servi'
+  if (readyCourse(t, c)) return 'Prêt'
+  if (items.some((i) => i.status === 'preparation')) return 'Préparation'
+  return 'Envoyé'
+}
+function drinkLinesBySeat(order) {
+  const bySeat = new Map()
+  for (const it of order.items ?? []) {
+    const seat = it.seat ?? order.seat ?? 0
+    if (!bySeat.has(seat)) bySeat.set(seat, new Map())
+    const drinks = bySeat.get(seat)
+    const key = it.drinkId || it.name
+    const prev = drinks.get(key)
+    drinks.set(key, { name: it.name, qty: (prev?.qty ?? 0) + (it.qty ?? 1) })
+  }
+  return [...bySeat.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([seat, drinks]) => {
+      const text = [...drinks.values()].map((d) => `${d.qty}× ${d.name}`).join(', ')
+      return seat ? `Place ${seat} : ${text}` : text
+    })
+}
 const statusLabel = {confirmee:'Confirmée',installee:'Installée',terminee:'Terminée',annulee:'Annulée',refusee:'Refusée',en_attente:'En attente',alternative:'Alternative'}
 const emptyForm = {name:'',phone:'',email:'',guests:2}
 
@@ -22,15 +52,30 @@ export default function Waiter() {
   const [unread,setUnread] = useState([]), [view,setView] = useState("list"), [minute,setMinute] = useState(null), [bookingQuery,setBookingQuery] = useState(""), [serving,setServing] = useState(null)
   const prior = useRef(null), priorRes = useRef(null)
   const own = id => waiterFor(id) === waiterId
-  const notify = texts => { if(texts.length) setNotices(old=>[...texts.map(text=>({text,id:cryptoId()})),...old].slice(0,40)) }
+  const notify = items => {
+    const normalized = items.map((entry) => typeof entry === 'string' ? { text: entry } : entry)
+    if (normalized.length) setNotices(old => [...normalized.map((n) => ({ ...n, id: cryptoId() })), ...old].slice(0, 40))
+  }
   useMessage(MSG.ALL_STATE, next=>{
     const old=prior.current
-    if(old){ const events=[]; for(const t of next){ const b=old.find(x=>x.id===t.id); if(b?.open&&!t.open) events.push(`Table ${t.id} : disponible`); if(!own(t.id)) continue;
-      if(t.assistance && t.assistance.at!==b?.assistance?.at) events.push(`Table ${t.id} : assistance demandée`)
-      if(t.service?.finishedAt && t.service.finishedAt !== b?.service?.finishedAt) events.push(`Table ${t.id} : clients terminés, à débarrasser`)
-      if(t.items.some(i=>i.status==='envoye'&&!b?.items.some(j=>j.id===i.id&&j.status==='envoye'))) events.push(`Table ${t.id} : commande envoyée en cuisine`)
-      for(const c of COURSES){ if(courseItems(t,c).some(i=>i.status==='preparation')&&!courseItems(b,c).some(i=>i.status==='preparation')) events.push(`Table ${t.id} : ${c} en cours de préparation`); if(readyCourse(t,c)&&!readyCourse(b,c)) events.push(`Table ${t.id} : ${readyLabel(c)} à servir`) }
-    } notify(events) }
+    if(old){
+      const events=[];
+      for(const t of next){
+        const b=old.find(x=>x.id===t.id);
+        if(b?.open&&!t.open) events.push(`Table ${t.id} : disponible`);
+        if(!own(t.id)) continue;
+        if(t.assistance && t.assistance.at!==b?.assistance?.at) events.push(`Table ${t.id} : assistance demandée`)
+        if(t.service?.finishedAt && t.service.finishedAt !== b?.service?.finishedAt) events.push(`Table ${t.id} : clients terminés, à débarrasser`)
+        for (const d of (t.drinkOrders || []).filter((o) => !o.served && !b?.drinkOrders?.some((x) => x.id === o.id))) {
+          const total = d.items.reduce((s, i) => s + i.qty, 0)
+          const list = drinkLinesBySeat(d).join(' · ')
+          events.push(`Table ${t.id} : ${total} boisson${total > 1 ? 's' : ''} commandée${total > 1 ? 's' : ''} (${list})`)
+        }
+        if(t.items.some(i=>i.status==='envoye'&&!b?.items.some(j=>j.id===i.id&&j.status==='envoye'))) events.push(`Table ${t.id} : commande envoyée en cuisine`)
+        for(const c of COURSES){ if(courseItems(t,c).some(i=>i.status==='preparation')&&!courseItems(b,c).some(i=>i.status==='preparation')) events.push(`Table ${t.id} : ${c} en cours de préparation`); if(readyCourse(t,c)&&!readyCourse(b,c)) events.push(`Table ${t.id} : ${readyLabel(c)} à servir`) }
+      }
+      notify(events)
+    }
     prior.current=next;setTables(next)
   })
   useMessage(MSG.WAITER_RESERVATIONS, next=>{
@@ -48,6 +93,7 @@ export default function Waiter() {
   const today=dateKey(new Date()), mine=tables.filter(t=>own(t.id)), open=mine.filter(t=>t.open)
   const arrivals=reservations.filter(r=>r.date===today&&r.status==='confirmee').sort((a,b)=>a.time.localeCompare(b.time))
   const tasks=tables.filter(t=>t.open).flatMap(t=>[
+    ...((t.drinkOrders||[]).filter(d=>!d.served&&own(t.id)).map(d=>{const total=d.items.reduce((s,i)=>s+i.qty,0);return {key:`drink-${d.id}`,table:t.id,icon:'Boissons',title:`${total} boisson${total>1?'s':''} commandée${total>1?'s':''}`,lines:drinkLinesBySeat(d),action:'Boissons servies ✓',event:MSG.DRINK_SERVED,data:{tableId:t.id,orderId:d.id}}})),
     ...(t.assistance&&own(t.id)?[{key:`a${t.id}`,table:t.id,title:'Assistance demandée',action:'Assistance effectuée',event:MSG.ASSIST_RESOLVE,data:{tableId:t.id}}]:[]),
     ...COURSES.filter(c=>readyCourse(t,c)&&(!t.service || t.service.category===c)&&!t.service?.finishedAt&&(t.courseHelp?.[c]?.accepted?t.courseHelp[c].to===waiterId:own(t.id))).map(c=>({key:`${t.id}${c}`,table:t.id,title:readyLabel(c),detail:courseItems(t,c).filter(i=>i.status==='pret').length+' plat(s) à récupérer',action:'Confirmer le service',event:MSG.COURSE_SERVED,data:{tableId:t.id,category:c}}))
   ]).sort((a,b)=>{const started=t=>tables.find(x=>x.id===t.table)?.serving?.category===t.data.category;return Number(started(b))-Number(started(a)) || COURSES.indexOf(a.data.category)-COURSES.indexOf(b.data.category) || oldest(a)-oldest(b);function oldest(t){return Math.min(...courseItems(tables.find(x=>x.id===t.table),t.data.category).filter(i=>i.status==='pret').map(i=>i.readyAt||0))}})
@@ -68,8 +114,8 @@ export default function Waiter() {
     <nav className="waiter-tabs">{[['service','Service'],['reception','Réception'],['reservations','Réservations'],['clients','Clients']].map(([k,l])=><button key={k} className={tab===k?'active':''} onClick={()=>{setTab(k);setError('');if(k==='reservations')setUnread([])}}><NavIcon name={k}/><span>{l}</span>{k==='reservations'&&unread.length>0&&<span className="reservation-badge">{unread.length}</span>}{k==='service'&&(tasks.length+waitingArrivals.length+helpRequests.length)>0?` (${tasks.length+waitingArrivals.length})`:''}</button>)}</nav>
     {error&&<p className="waiter-error" role="alert">{error}</p>}
     {success&&!success.startsWith('Clients installés')&&<p className="waiter-success" role="status">{success}</p>}
-    {tab==='service'&&<><h2>À faire maintenant</h2>{clearTasks.map(t=><article className="waiter-card waiter-task" key={`clear${t.id}`}><div><small>TABLE {t.id}</small><h3>Débarrasser : {t.category}</h3><p>Les clients ont terminé · Confirmer après débarrassage</p></div><button disabled={disabled} onClick={()=>act(MSG.COURSE_CLEARED,{tableId:t.id})}>Table débarrassée</button></article>)}{helpRequests.map(h=><article className="waiter-card waiter-task" key={`${h.tableId}${h.category}`}><div><h3>Assistance · T{h.tableId}</h3><p>{h.category}</p></div><div><button disabled={disabled} onClick={()=>act(MSG.COURSE_HELP_ANSWER,{...h,accepted:true})}>Accepter</button> <button className="waiter-secondary" disabled={disabled} onClick={()=>act(MSG.COURSE_HELP_ANSWER,{...h,accepted:false})}>Refuser</button></div></article>)}{!tasks.length&&!waitingArrivals.length&&!clearTasks.length&&!helpRequests.length&&<div className="waiter-card">Aucune tâche urgente pour le moment.</div>}{waitingArrivals.map(bookingCard)}{tasks.map(t=>{const table=tables.find(x=>x.id===t.table), c=t.data.category, started=table?.serving?.category===c, pending=table?.courseHelp?.[c]?.accepted===false;return <article className="waiter-card waiter-task" key={t.key}><div className="task-info"><span className="task-icon"><NavIcon name={c||'reception'}/></span><div><small>TABLE {t.table}</small><h3>{t.title}</h3>{t.detail&&<p>{t.detail}</p>}</div></div><div className="task-actions">{c&&own(t.table)&&!started&&!pending&&<button className="waiter-secondary" disabled={disabled||!!table.serving} title="Demander de l'aide" onClick={()=>act(MSG.COURSE_HELP,t.data)}> <NavIcon name="reception"/> Aide</button>}<button disabled={disabled||pending||!!(table?.serving&&!started)} onClick={()=>c?act(started?MSG.COURSE_SERVED:MSG.COURSE_START,t.data):act(t.event,t.data)}>{pending?'Aide demandée':c?(started?'Servi':'Servir'):t.action}</button></div></article>})}
-      <h2>Service en cours</h2>{!open.length&&<p>Aucune table occupée.</p>}{open.map(t=><article className="waiter-card" key={t.id}><header><h3>Table {t.id}</h3><button disabled={disabled||!canRelease(t)} onClick={()=>release(t)}>Libérer la table</button></header><div className="waiter-progress">{COURSES.map(c=>{const items=courseItems(t,c);const status=!items.length?'—':items.every(i=>i.status==='servi')?'Servi':readyCourse(t,c)?'Prêt':items.some(i=>i.status==='preparation')?'Préparation':'Envoyé';return <div key={c}><strong>{c}</strong><small>{status}</small></div>})}</div></article>)}
+    {tab==='service'&&<><h2>À faire maintenant</h2>{clearTasks.map(t=><article className="waiter-card waiter-task" key={`clear${t.id}`}><div><small>TABLE {t.id}</small><h3>Débarrasser : {t.category}</h3><p>Les clients ont terminé · Confirmer après débarrassage</p></div><button disabled={disabled} onClick={()=>act(MSG.COURSE_CLEARED,{tableId:t.id})}>Table débarrassée</button></article>)}{helpRequests.map(h=><article className="waiter-card waiter-task" key={`${h.tableId}${h.category}`}><div><h3>Assistance · T{h.tableId}</h3><p>{h.category}</p></div><div><button disabled={disabled} onClick={()=>act(MSG.COURSE_HELP_ANSWER,{...h,accepted:true})}>Accepter</button> <button className="waiter-secondary" disabled={disabled} onClick={()=>act(MSG.COURSE_HELP_ANSWER,{...h,accepted:false})}>Refuser</button></div></article>)}{!tasks.length&&!waitingArrivals.length&&!clearTasks.length&&!helpRequests.length&&<div className="waiter-card">Aucune tâche urgente pour le moment.</div>}{waitingArrivals.map(bookingCard)}{tasks.map(t=>{const table=tables.find(x=>x.id===t.table), c=t.data.category, started=table?.serving?.category===c, pending=table?.courseHelp?.[c]?.accepted===false;return <article className={'waiter-card waiter-task'+(t.icon==='Boissons'?' waiter-task-drinks':'')} key={t.key}><div className="task-info"><span className="task-icon"><NavIcon name={t.icon||c||'reception'}/></span><div><small>TABLE {t.table}</small><h3>{t.title}</h3>{t.lines?<div className="drink-task-lines">{t.lines.map((line,i)=><p key={i}>{line}</p>)}</div>:t.detail&&<p>{t.detail}</p>}</div></div><div className="task-actions">{c&&own(t.table)&&!started&&!pending&&<button className="waiter-secondary" disabled={disabled||!!table.serving} title="Demander de l'aide" onClick={()=>act(MSG.COURSE_HELP,t.data)}> <NavIcon name="reception"/> Aide</button>}<button disabled={disabled||pending||!!(table?.serving&&!started)} onClick={()=>c?act(started?MSG.COURSE_SERVED:MSG.COURSE_START,t.data):act(t.event,t.data)}>{pending?'Aide demandée':c?(started?'Servi':'Servir'):t.action}</button></div></article>})}
+      <h2>Service en cours</h2>{!open.length&&<p>Aucune table occupée.</p>}{open.map(t=><article className="waiter-card" key={t.id}><header><h3>Table {t.id}</h3><button disabled={disabled||!canRelease(t)} onClick={()=>release(t)}>Libérer la table</button></header><div className="waiter-progress">{COURSES.map(c=><div key={c}><strong>{c}</strong><small>{courseStatus(t,c)}</small></div>)}</div></article>)}
       <details className="waiter-card"><summary>Notifications récentes ({notices.length})</summary>{notices.length?notices.map(n=><p key={n.id}>{n.text}</p>):<p>Aucune nouvelle notification.</p>}</details></>}
     {tab==='reception'&&<><h2>Accueil partagé</h2><div className="waiter-stats compact">{[[tables.length,'Tables'],[tables.filter(t=>!t.open).length,'Libres maintenant'],[tables.filter(t=>t.open).length,'Occupées'],[arrivals.length,'Arrivées du jour']].map(([v,l])=><div key={l}><strong>{v}</strong><span>{l}</span></div>)}</div><button className="active" onClick={()=>setWalk(!walk)}>{walk?'Fermer le formulaire':'+ Client sans réservation'}</button>
       {walk&&<form className="waiter-card waiter-form" onSubmit={e=>{e.preventDefault();act(MSG.WALK_IN,form,res=>{setWalk(false);setForm(emptyForm);setSuccess(`Clients installés · Table ${res.tableIds.join(' + ')} · Serveur ${res.waiterId}`)})}}><h3>Nouvel accueil</h3><label>Nombre de personnes<input type="number" min="1" max={MAX_GUESTS} required value={form.guests} onChange={e=>setForm({...form,guests:Number(e.target.value)})}/></label>{[['name','Nom complet','text'],['email','E-mail','email'],['phone','Téléphone','tel']].map(([k,l,type])=><label key={k}>{l}<input required type={type} value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}<p>Le système attribue une table disponible, sans empiéter sur les réservations suivantes.</p><button disabled={disabled}>Confirmer et installer</button></form>}

@@ -637,7 +637,10 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
 }
 
 /* Logo COMCLICK lisible des deux côtés : une version retournée au-dessus de l'autre. */
-.tabletop .center-logo { display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex-wrap: wrap; }
+.tabletop .center { grid-template-columns: minmax(0, 1fr) minmax(240px, 1.35fr) minmax(0, 1fr); gap: 10px; }
+.tabletop .center-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex-wrap: wrap; }
+.tabletop .center-logo { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.tabletop .center-logo .badge { margin-left: 0; }
 .tabletop .logo-two-way { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15;
   padding: 6px 4px 6px 10px; border-top: 1px solid #d7c1a5; border-bottom: 1px solid #d7c1a5; }
 .tabletop .logo-two-way .flipped { transform: rotate(180deg); padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid #e3d0b9; }
@@ -838,6 +841,157 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
 /* Alternatives proposées en un clic à partir de la carte. */
 .kitchen-menu-alternatives { display:flex; flex-direction:column; gap:7px; width:min(340px,100%); }
 .kitchen-menu-alternatives > strong { color:#78523a; font-size:.8rem; }
+
+/* ---------- Boissons sur Table tactile ---------- */
+.table-center-actions { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.tabletop .table-icon-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.tabletop .table-icon-btn.drinks { background: #fffaf3; color: #a95d3e; border: 1.5px solid #a95d3e; }
+.tabletop .table-icon-btn.drinks:not(:disabled):hover { background: #f9ebe4; }
+.tabletop .table-icon-btn.drinks.sent { background: #e2ebdc; color: #315737; border-color: #57734b; }
+.tabletop .table-icon-btn.bell { background: #ac603f; color: #fffaf3; border: 1.5px solid #ac603f; }
+.tabletop .table-icon-btn.bell:not(:disabled):hover { background: #955034; border-color: #955034; }
+.tabletop .table-icon-btn.bell.called:disabled { opacity: 1; background: #e2ebdc; color: #315737; border-color: #57734b; }
+.meal-side-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.tabletop .meal-call, .tabletop .meal-drinks { display: inline-flex; align-items: center; gap: 8px; }
+.tabletop .meal-drinks {
+  font-size: 1.15rem;
+  padding: 16px 30px;
+  border-radius: 999px;
+  min-height: 64px;
+  background: #fffaf3;
+  color: #a95d3e;
+  border: 2px solid #a95d3e;
+}
+.tabletop .meal-drinks:not(:disabled):hover { background: #f9ebe4; }
+.tabletop .meal-drinks.sent { background: #e2ebdc; color: #315737; border-color: #57734b; }
+
+.drinks-modal-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #2b1a1166;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+.drinks-modal {
+  width: min(760px, 100%);
+  max-height: 90vh;
+  background: #fffaf3;
+  color: #452c20;
+  border: 1px solid #d9c4aa;
+  border-radius: 18px;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 18px 46px #2b1a1138;
+}
+.drinks-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.drinks-modal-head h2 { margin: 4px 0 0; font-size: 1.7rem; color: #452c20; }
+.drinks-head-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.drinks-change-seat {
+  background: #faf4e9;
+  color: #a95d3e;
+  border: 1px solid #d9b89c;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: .76rem;
+}
+.drinks-change-seat:not(:disabled):hover { background: #f3e4d4; }
+.drinks-seat-picker { display: flex; flex-direction: column; gap: 14px; padding: 4px 0 8px; }
+.mini-table-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  background: #faf4e9;
+  border: 1px solid #e3d3bf;
+}
+.mini-table-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mini-table-row.single { grid-template-columns: 1fr; }
+.mini-seat-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 16px 18px;
+  min-height: 76px;
+  border-radius: 12px;
+  background: #fffaf3;
+  color: #452c20;
+  border: 1.5px dashed #cfb59a;
+  text-align: left;
+}
+.mini-seat-btn.active { border-style: solid; border-color: #b86843; }
+.mini-seat-btn.paid { border-style: solid; border-color: #57734b; background: #eef4ea; }
+.mini-seat-btn:not(:disabled):hover { background: #fff2e5; border-color: #a95d3e; }
+.mini-seat-btn strong { font-family: Georgia, 'Times New Roman', serif; font-size: 1.15rem; font-weight: 400; color: #a3573a; }
+.mini-seat-btn.paid strong { color: #3f5f36; }
+.mini-seat-btn span { font-size: .8rem; font-weight: 500; color: #7e6958; }
+.mini-table-surface {
+  display: grid;
+  place-items: center;
+  padding: 12px 16px;
+  border-radius: 999px;
+  background: #f1e4d3;
+  border: 1px solid #d7bfa4;
+  color: #7d5b44;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.drinks-close { background: transparent; color: #6e4937; border: 1px solid #decbb4; width: 40px; height: 40px; padding: 0; border-radius: 50%; }
+.drinks-tabs { display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid #e6d7c3; padding-bottom: 12px; }
+.drinks-tabs button { background: #faf4e9; color: #6e5342; border: 1px solid #decbb4; border-radius: 999px; padding: 8px 16px; }
+.drinks-tabs button.active { background: #a95d3e; border-color: #a95d3e; color: #fffaf3; }
+
+.drinks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.drink-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fffdf9;
+  border: 1px solid #e3d3bf;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.drink-card.selected { border-color: #a95d3e; background: #fff7f1; }
+.drink-art { width: 56px; height: 56px; flex-shrink: 0; border-radius: 12px; object-fit: cover; border: 1px solid #e3d3bf; }
+.drink-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.drink-info strong { font-size: .95rem; }
+.drink-info span { font-size: .86rem; color: #806b5b; font-weight: 600; }
+.drink-stepper { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.drink-stepper button { width: 32px; height: 32px; padding: 0; border-radius: 50%; background: #f2e6d6; color: #452c20; font-size: 1.05rem; }
+.drink-stepper span { min-width: 18px; text-align: center; font-weight: 700; }
+
+.drinks-modal-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  border-top: 1px solid #e6d7c3;
+  padding-top: 12px;
+}
+.drinks-cart-recap { font-weight: 600; font-size: .95rem; color: #452c20; }
+.drinks-send { background: #a95d3e; color: #fffaf3; border-radius: 999px; padding: 12px 22px; min-height: 44px; }
 .kitchen-menu-alternatives > button { text-align:left; background:#f2e7d8; color:#5f3b2c; border:1px solid #d6b69a; border-radius:7px; padding:11px 12px; min-height:44px; font-size:.88rem; font-weight:600; }
 .kitchen-menu-alternatives > button:hover:not(:disabled) { background:#e9d8c3; }
 .kitchen-menu-alternatives > span { color:#795b47; font-size:.82rem; }
