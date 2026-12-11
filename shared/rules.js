@@ -1,8 +1,9 @@
 // Les règles communes au serveur et à la table.
 
-// Une demande de modification attend la réponse de la cuisine.
+// Une demande de modification attend une réponse : d'abord le serveur ('serveur'),
+// puis la cuisine si le serveur la lui transmet ('en_attente').
 export function isPending(item) {
-  return item.request?.status === 'en_attente' || item.request?.status === 'alternative'
+  return ['serveur', 'en_attente', 'alternative'].includes(item.request?.status)
 }
 
 // Un client peut valider s'il n'a aucune demande en attente.

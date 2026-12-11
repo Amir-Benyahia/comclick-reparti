@@ -43,6 +43,11 @@ export function findDish(id) {
   return MENU.find((d) => d.id === id)
 }
 
+// La photo d'un plat (photos libres de Wikimedia Commons, voir public/dish-photos/CREDITS.md).
+export function dishPhoto(id) {
+  return '/dish-photos/' + id + '.jpg'
+}
+
 export const DRINK_CATEGORIES = ['Boissons froides', 'Boissons chaudes', 'Alcools']
 
 export const DRINKS = [

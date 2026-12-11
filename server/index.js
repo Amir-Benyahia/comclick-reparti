@@ -25,11 +25,13 @@ const activeCourse = table => table.service?.category ?? orderedCourses(table)[0
 // Une table : { id, open, clients, items, linked, announced, seatLimit }
 //   linked    : la table couplée avec elle pour un groupe de 5 à 8, ou null
 //   announced : les régimes donnés à la réservation (privé, pour la cuisine)
-// Un client : { seat, validated, clientId (téléphone lié ou null), diets, allergies, editing, paid }
+// Un client : { seat, validated, clientId (téléphone lié ou null), diets, allergies, editing, paid, picks }
+//   picks : les plats présélectionnés sur le téléphone, montrés dans sa zone sur la table
 // Un plat :   { id, dishId, seat, status, mods, request }
 //   status  : choisi -> envoye -> preparation -> pret -> servi
 //   request : la demande de modification { mods, status, deadline }
-//             status : en_attente, acceptee, refusee, expiree
+//             status : serveur (le serveur doit répondre), en_attente (transmise à la cuisine),
+//                      acceptee, refusee, expiree
 const tables = {}
 function emptyTable(id, open = false, seatLimit = SEATS) {
   return { id, open, seatLimit, clients: [], items: [], drinkOrders: [], linked: null, announced: [], service: null }
@@ -132,7 +134,7 @@ function getClient(table, seat) {
 function openSeat(table, seat) {
   let client = getClient(table, seat)
   if (!client) {
-    client = { seat, validated: false, clientId: null, diets: [], allergies: '', editing: null, paid: false }
+    client = { seat, validated: false, clientId: null, diets: [], allergies: '', editing: null, paid: false, picks: [] }
     table.clients.push(client)
   }
   return client
@@ -490,6 +492,26 @@ io.on('connection', (socket) => {
     sendTable(tableId)
   })
 
+  // La table met un plat de la présélection dans la case de sa catégorie.
+  // Une case contient un seul plat : on remplace celui qui y était, ou on le retire si c'est le même.
+  socket.on(MSG.ORDER_CHOOSE, ({ tableId, seat, dishId }) => {
+    const table = tables[tableId]
+    const client = getClient(table, seat)
+    const dish = findDish(dishId)
+    if (!client || !dish) return
+    const current = table.items.find((i) => i.seat === seat && i.status === 'choisi' && courseOf(i) === dish.category)
+    if (current && isPending(current)) return
+    if (current) {
+      table.items = table.items.filter((i) => i.id !== current.id)
+      if (client.editing === current.id) client.editing = null
+    }
+    if (current?.dishId !== dishId) {
+      table.items.push({ id: Date.now() + Math.random(), dishId, seat, status: 'choisi', mods: null, request: null })
+    }
+    client.validated = false
+    sendTable(tableId)
+  })
+
   socket.on(MSG.ORDER_REMOVE, ({ tableId, seat, itemId }) => {
     const table = tables[tableId]
     const client = getClient(table, seat)
@@ -527,6 +549,7 @@ io.on('connection', (socket) => {
       for (const client of t.clients) {
         client.validated = false
         client.editing = null
+        client.picks = []
       }
     }
     sendTable(tableId)
@@ -545,6 +568,17 @@ io.on('connection', (socket) => {
     if (client.clientId) return reply({ error: 'Un autre téléphone est déjà lié à cette place.' })
     client.clientId = clientId
     reply({ seat, diets: client.diets, allergies: client.allergies })
+    sendTable(tableId)
+  })
+
+  // La présélection se fait sur la carte du téléphone, le choix final sur la table.
+  socket.on(MSG.PICK_TOGGLE, ({ tableId, clientId, dishId }) => {
+    const client = tables[tableId]?.clients.find((c) => c.clientId === clientId)
+    if (!client || !findDish(dishId)) return
+    client.picks ??= []
+    client.picks = client.picks.includes(dishId)
+      ? client.picks.filter((id) => id !== dishId)
+      : [...client.picks, dishId].slice(-12)
     sendTable(tableId)
   })
 
@@ -573,29 +607,45 @@ io.on('connection', (socket) => {
     sendTable(tableId)
   })
 
-  // Le téléphone envoie la modification. La cuisine a une minute pour répondre.
+  // Sans réponse dans la minute, la demande expire et le client peut choisir autre chose.
+  function expireLater(tableId, item, status) {
+    const request = item.request
+    setTimeout(() => {
+      if (item.request === request && request.status === status) {
+        request.status = 'expiree'
+        sendTable(tableId)
+      }
+    }, EDIT_DELAY_MS)
+  }
+
+  // Le téléphone envoie la modification. Les options prédéfinies (cuisson, retirer
+  // un ingrédient) sont acceptées tout de suite. Une précision libre part au serveur,
+  // qui a une minute pour répondre ou pour la transmettre à la cuisine.
   socket.on(MSG.EDIT_REQUEST, ({ tableId, clientId, itemId, mods }) => {
     const table = tables[tableId]
     const client = table?.clients.find((c) => c.clientId === clientId)
     const item = table?.items.find((i) => i.id === itemId)
     if (!client || !item || item.seat !== client.seat || client.editing !== itemId) return
 
-    // La cuisine valide les commentaires libres ; les options prédéfinies sont immédiates.
     const needsAnswer = !!mods?.note?.trim()
-    item.request = { mods, status: needsAnswer ? 'en_attente' : 'acceptee', deadline: needsAnswer ? Date.now() + EDIT_DELAY_MS : null }
+    item.request = { mods, status: needsAnswer ? 'serveur' : 'acceptee', deadline: needsAnswer ? Date.now() + EDIT_DELAY_MS : null }
     if (!needsAnswer) item.mods = mods
     client.editing = null
     client.validated = false
     sendTable(tableId)
+    if (needsAnswer) expireLater(tableId, item, 'serveur')
+  })
 
-    if (needsAnswer) {
-      setTimeout(() => {
-        if (item.request?.status === 'en_attente') {
-          item.request.status = 'expiree'
-          sendTable(tableId)
-        }
-      }, EDIT_DELAY_MS)
-    }
+  // Le serveur ne connaît pas la réponse : il passe la demande à la cuisine, qui a une minute.
+  socket.on(MSG.EDIT_FORWARD, ({ tableId, itemId }, reply) => {
+    const item = tables[tableId]?.items.find((i) => i.id === itemId)
+    if (!isWaiter() || item?.request?.status !== 'serveur') return reply?.({ error: 'Demande indisponible.' })
+    item.request.status = 'en_attente'
+    item.request.forwarded = true
+    item.request.deadline = Date.now() + EDIT_DELAY_MS
+    sendTable(tableId)
+    expireLater(tableId, item, 'en_attente')
+    reply?.({ ok: true })
   })
 
   // L'addition : chacun paie sa part, ou une personne paie pour toute la table.

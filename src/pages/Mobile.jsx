@@ -1,17 +1,19 @@
 // Le téléphone du client : son espace privé à table.
-// Le client choisit ses plats sur la table, dans sa zone. Chaque plat touché
-// apparaît aussitôt ici. A côté de chaque plat, le bouton Modifier ouvre
-// la modification (cuisson, retirer un ingrédient, précision pour le chef).
-// Le téléphone garde aussi le régime et les allergies : si un plat ne va pas
-// avec, il prévient. A la fin, on y paie l'addition et on laisse un avis.
+// Onglet Carte : le client parcourt la carte avec les photos et présélectionne
+// des plats. Ils apparaissent en direct dans sa zone sur la table, où il fait
+// son choix final. Les plats qui ne vont pas avec son régime sont signalés.
+// Onglet Ma commande : ce qui est choisi sur la table, avec le bouton Modifier
+// (cuisson, retirer un ingrédient, précision envoyée au serveur), puis
+// l'addition et l'avis.
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { socket, useJoin, useMessage } from '../socket.js'
 import { MSG } from '../../shared/messages.js'
-import { findDish, modsSummary, dishWarnings, DIETS } from '../../shared/menu.js'
+import { CATEGORIES, MENU, findDish, dishPhoto, modsSummary, dishWarnings, DIETS } from '../../shared/menu.js'
 import { isPending, billOf, tableBillOf, drinksBillOf } from '../../shared/rules.js'
 import ItemStatus from '../components/ItemStatus.jsx'
 import RequestStatus from '../components/RequestStatus.jsx'
+import './mobile.css'
 
 const fmtPrice = (p) => `${Number(p).toFixed(2).replace(/\.00$/, '').replace('.', ',')} €`
 
@@ -37,6 +39,8 @@ export default function Mobile() {
   const [allergies, setAllergies] = useState('')
   const [dietSaved, setDietSaved] = useState(true)
   const [dietOpen, setDietOpen] = useState(false)
+  const [tab, setTab] = useState('carte')
+  const [category, setCategory] = useState(CATEGORIES[0])
   const clientId = getClientId()
 
   useMessage(MSG.TABLE_STATE, setTable)
@@ -96,10 +100,11 @@ export default function Mobile() {
   const added = useNewDish(myItems)
   const addedWarnings = added ? warningsOf(added) : []
   const edit = (itemId) => socket.emit(MSG.EDIT_START, { tableId, seat, itemId })
-  const hasDiet = diets.length > 0 || allergies.trim() !== ''
+  const picks = me?.picks ?? []
+  const togglePick = (dishId) => socket.emit(MSG.PICK_TOGGLE, { tableId, clientId, dishId })
 
   // Où en est la commande, en une phrase.
-  let step = { label: 'Choisissez vos plats sur la table', tone: '' }
+  let step = { label: picks.length ? 'Faites votre choix sur la table' : 'Choisissez sur la carte', tone: '' }
   if (drafts.length > 0) {
     step = me?.validated
       ? { label: 'Validée, en attente des autres convives', tone: 'ok' }
@@ -133,6 +138,71 @@ export default function Mobile() {
       {error && <p className="phone-error">{error}</p>}
 
       {seat && (
+        <nav className="phone-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === 'carte'} className={tab === 'carte' ? 'on' : ''} onClick={() => setTab('carte')}>
+            Carte{picks.length > 0 && <b>{picks.length}</b>}
+          </button>
+          <button role="tab" aria-selected={tab === 'commande'} className={tab === 'commande' ? 'on' : ''} onClick={() => setTab('commande')}>
+            Ma commande{myItems.length > 0 && <b>{myItems.length}</b>}
+          </button>
+        </nav>
+      )}
+
+      {seat && tab === 'carte' && (
+        <main className="phone-main">
+          {added && (
+            <div className="phone-toast" role="status">{findDish(added.dishId).name} choisi sur la table</div>
+          )}
+          <DietCard
+            diets={diets} allergies={allergies} saved={dietSaved} open={dietOpen}
+            onOpen={() => setDietOpen(true)} onToggle={toggleDiet}
+            onAllergies={(v) => { setAllergies(v); setDietSaved(false) }} onSave={saveDiet}
+          />
+          <p className="phone-howto">
+            <span aria-hidden="true">♡</span> Ajoutez les plats qui vous tentent. Ils s'affichent dans votre zone sur la table, vous choisissez là-bas.
+          </p>
+          <div className="phone-cats">
+            {CATEGORIES.map((c) => (
+              <button key={c} className={c === category ? 'on' : ''} onClick={() => setCategory(c)}>
+                {c}
+                {picks.some((id) => findDish(id)?.category === c) && <i aria-hidden="true" />}
+              </button>
+            ))}
+          </div>
+          <ul className="phone-menu">
+            {MENU.filter((d) => d.category === category).map((d) => {
+              const warnings = dishWarnings(d, diets, allergies, [])
+              const blocked = warnings.some((w) => w.aRetirer.length === 0)
+              const picked = picks.includes(d.id)
+              const onTable = myItems.some((i) => i.dishId === d.id && i.status === 'choisi')
+              return (
+                <li key={d.id} className={'phone-menu-dish' + (picked ? ' picked' : '') + (blocked ? ' blocked' : '')}>
+                  <img src={dishPhoto(d.id)} alt="" />
+                  <div className="phone-menu-text">
+                    <p className="phone-dish-name">{d.name}</p>
+                    <p className="phone-menu-ing">{d.ingredients.join(' · ')}</p>
+                    {warnings.map((w) => (
+                      <p key={w.tag} className={'phone-menu-warn' + (w.aRetirer.length ? ' soft' : '')}>
+                        ⚠ {w.tag} · {w.raison}{w.aRetirer.length ? ' · retirable' : ''}
+                      </p>
+                    ))}
+                    <div className="phone-menu-foot">
+                      <span className="phone-menu-price">{d.price} €</span>
+                      {onTable && <span className="phone-menu-ontable">Sur la table ✓</span>}
+                      <button className={'phone-pick' + (picked ? ' on' : '')} disabled={!connected} onClick={() => togglePick(d.id)}
+                        aria-pressed={picked}>
+                        {picked ? '♥ Ajouté' : '♡ Ajouter'}
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </main>
+      )}
+
+      {seat && tab === 'commande' && (
         <main className="phone-main">
           {added && (
             <div className={'phone-toast' + (addedWarnings.length > 0 ? ' alert' : '')} role="status">
@@ -156,7 +226,7 @@ export default function Mobile() {
           {myItems.length === 0 && myDrinkLines.length === 0 ? (
             <div className="phone-empty-card">
               <span className="phone-empty-icon" aria-hidden="true">☞</span>
-              <p>Touchez un plat dans votre zone sur la table.<br />Il apparaîtra ici tout de suite.</p>
+              <p>Ajoutez des plats depuis la carte, puis choisissez-les sur la table.<br />Ils apparaîtront ici tout de suite.</p>
             </div>
           ) : (
             <ul className="phone-dishes">
@@ -167,6 +237,7 @@ export default function Mobile() {
                 return (
                   <li key={it.id} className={'phone-dish' + (warnings.length > 0 ? ' warn' : '') + (added?.id === it.id ? ' fresh' : '')}>
                     <div className="phone-dish-main">
+                      <img className="phone-dish-photo" src={dishPhoto(dish.id)} alt="" />
                       <div className="phone-dish-text">
                         <p className="phone-dish-name">{dish.name}</p>
                         <p className="phone-dish-meta">
@@ -224,43 +295,6 @@ export default function Mobile() {
             </ul>
           )}
 
-          {/* Régime et allergies */}
-          <section className="phone-card">
-            <div className="phone-card-head">
-              <div>
-                <h2>Régime et allergies</h2>
-                <p className="phone-sub">
-                  {hasDiet && dietSaved
-                    ? [...diets, allergies.trim() && `allergie : ${allergies.trim()}`].filter(Boolean).join(' · ')
-                    : "Seule la cuisine le voit. On vous prévient si un plat ne va pas."}
-                </p>
-              </div>
-              {!dietOpen && (
-                <button className="phone-link" onClick={() => setDietOpen(true)}>{hasDiet ? 'Changer' : 'Renseigner'}</button>
-              )}
-            </div>
-            {dietOpen && (
-              <div className="phone-diet">
-                <div className="chips">
-                  {DIETS.map((d) => (
-                    <button key={d} className={'chip-btn' + (diets.includes(d) ? ' on' : '')} onClick={() => toggleDiet(d)}>
-                      {d}
-                    </button>
-                  ))}
-                </div>
-                <label className="phone-field">
-                  Allergies
-                  <input
-                    value={allergies}
-                    placeholder="Par exemple : arachides, noisettes"
-                    onChange={(e) => { setAllergies(e.target.value); setDietSaved(false) }}
-                  />
-                </label>
-                <button className="phone-primary" onClick={saveDiet}>Enregistrer et prévenir la cuisine</button>
-              </div>
-            )}
-          </section>
-
           {others.length > 0 && (
             <section className="phone-card">
               <h2>À la table</h2>
@@ -306,6 +340,40 @@ export default function Mobile() {
         />
       )}
     </div>
+  )
+}
+
+// Régime et allergies : seule la cuisine les voit, la carte s'en sert pour prévenir.
+function DietCard({ diets, allergies, saved, open, onOpen, onToggle, onAllergies, onSave }) {
+  const hasDiet = diets.length > 0 || allergies.trim() !== ''
+  return (
+    <section className="phone-card">
+      <div className="phone-card-head">
+        <div>
+          <h2>Régime et allergies</h2>
+          <p className="phone-sub">
+            {hasDiet && saved
+              ? [...diets, allergies.trim() && `allergie : ${allergies.trim()}`].filter(Boolean).join(' · ')
+              : 'Seule la cuisine le voit. La carte vous signale les plats qui ne vont pas.'}
+          </p>
+        </div>
+        {!open && <button className="phone-link" onClick={onOpen}>{hasDiet ? 'Changer' : 'Renseigner'}</button>}
+      </div>
+      {open && (
+        <div className="phone-diet">
+          <div className="chips">
+            {DIETS.map((d) => (
+              <button key={d} className={'chip-btn' + (diets.includes(d) ? ' on' : '')} onClick={() => onToggle(d)}>{d}</button>
+            ))}
+          </div>
+          <label className="phone-field">
+            Allergies
+            <input value={allergies} placeholder="Par exemple : arachides, noisettes" onChange={(e) => onAllergies(e.target.value)} />
+          </label>
+          <button className="phone-primary" onClick={onSave}>Enregistrer et prévenir la cuisine</button>
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -383,15 +451,15 @@ function DishEditor({ item, onSend, onCancel, toRemove = [] }) {
         )}
 
         <label className="phone-field">
-          Une précision pour le chef
+          Une précision (le serveur vous répond)
           <input value={note} maxLength={80} placeholder="Facultatif" onChange={(e) => setNote(e.target.value)} />
         </label>
 
         <div className="phone-sheet-actions">
-          <button className="phone-primary" disabled={!changed} onClick={() => onSend(mods)}>Envoyer à la cuisine</button>
+          <button className="phone-primary" disabled={!changed} onClick={() => onSend(mods)}>{mods.note ? 'Envoyer au serveur' : 'Enregistrer'}</button>
           <button className="phone-secondary" onClick={onCancel}>Annuler</button>
         </div>
-        <p className="phone-note">La cuisine répond en moins d'une minute.</p>
+        <p className="phone-note">{mods.note ? "Le serveur répond en moins d'une minute, ou demande à la cuisine." : 'La cuisson et les ingrédients retirés sont pris en compte tout de suite.'}</p>
       </section>
     </div>
   )

@@ -1,15 +1,17 @@
 // La table tactile : espace de groupe.
 // Comme la v1 : une zone par client sur les bords, deux en haut et deux en bas.
-// Chaque client commande dans sa zone. Le centre sert à envoyer la commande en cuisine.
+// Chaque client présélectionne sur son téléphone et fait son choix final dans sa zone.
+// Le centre montre qui a validé et sert à envoyer la commande en cuisine.
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { socket, useJoin, useMessage } from '../socket.js'
 import { MSG } from '../../shared/messages.js'
 import { canValidate } from '../../shared/rules.js'
-import { CATEGORIES, findDish } from '../../shared/menu.js'
+import { CATEGORIES, findDish, dishPhoto } from '../../shared/menu.js'
 import ConnectionBadge from '../components/ConnectionBadge.jsx'
 import SeatZone from '../components/SeatZone.jsx'
 import DrinksModal from '../components/DrinksModal.jsx'
+import './table.css'
 
 export default function Table() {
   const tableId = Number(useParams().tableId)
@@ -48,14 +50,14 @@ export default function Table() {
 
   if(table.serving){
     const count=Math.max(1,Math.min(4,table.seatLimit||4));const top=count<4?[1]:[1,2],bottom=count===1?[]:count===2?[2]:count===3?[2,3]:[3,4];
-    const seat=number=><div key={number} className="service-seat">{table.items.filter(i=>i.seat===number&&i.status==='pret'&&findDish(i.dishId)?.category===table.serving.category).map(i=><img key={i.id} src={`/dish-art/${i.dishId}.svg`} alt={findDish(i.dishId)?.name||''}/>)}</div>;
+    const seat=number=><div key={number} className="service-seat">{table.items.filter(i=>i.seat===number&&i.status==='pret'&&findDish(i.dishId)?.category===table.serving.category).map(i=><img key={i.id} src={dishPhoto(i.dishId)} alt={findDish(i.dishId)?.name||''}/>)}</div>;
     return <div className="table-service-visual"><div className="service-seat-row">{top.map(seat)}</div><div className="service-seat-row">{bottom.map(seat)}</div></div>
   }
 
   // Ce que les zones peuvent demander au serveur.
   const actions = {
     open: (seat) => socket.emit(MSG.SEAT_OPEN, { tableId, seat }),
-    add: (seat, dishId) => socket.emit(MSG.ORDER_ADD, { tableId, seat, dishId }),
+    choose: (seat, dishId) => socket.emit(MSG.ORDER_CHOOSE, { tableId, seat, dishId }),
     remove: (seat, itemId) => socket.emit(MSG.ORDER_REMOVE, { tableId, seat, itemId }),
     validate: (seat, validated) => socket.emit(MSG.SEAT_VALIDATE, { tableId, seat, validated }),
   }
@@ -88,6 +90,9 @@ export default function Table() {
   // La table se vide et ne garde que l'appel du serveur, et elle annonce chaque vague
   // (entrées, plats, desserts) quand la cuisine l'a terminée.
   const mealMode = !roundOpen && !justSent && !reopened && table.items.length > 0
+  // Pendant la commande, le centre montre les pastilles des places et le bouton d'envoi,
+  // dès qu'un téléphone est lié, même si personne n'a encore rien choisi.
+  const choosing = !justSent && (roundOpen || (!orderWaiting && !orderReady && table.clients.some((c) => c.clientId)))
 
   function handleDrinksSent() {
     setDrinksSide(null)
@@ -158,15 +163,21 @@ export default function Table() {
             onDrinks={() => setDrinksSide('left')}
             onCall={() => socket.emit(MSG.ASSIST_REQUEST, { tableId })}
           />
-          <div className="muted">
-            {linked ? <span className="linked">Tables {tableIds.join(' + ')} couplées</span> : `Table ${tableId}`}
+          <div className="muted v4-table-name">
+            {linked ? `Tables ${tableIds.join(' + ')}` : `Table ${tableId}`}
           </div>
         </div>
         <div className="center-action">
-          {roundOpen && !justSent && ready ? (
-            <button className="send" onClick={send}>Envoyer la commande en cuisine</button>
-          ) : roundOpen && !justSent ? (
-            <p className="muted">{validated} / {clients} client(s) ont validé{linked ? ' sur les deux tables' : ''}</p>
+          {choosing ? (
+            <SendHub
+              topSeats={topSeats}
+              bottomSeats={bottomSeats}
+              clients={table.clients}
+              ready={ready}
+              validated={validated}
+              total={clients}
+              onSend={send}
+            />
           ) : orderWaiting ? (
             <div className="table-order-medallion two-way" role="status" aria-live="polite">
               {/* Le texte est écrit deux fois : une moitié tournée pour les places d'en face. */}
@@ -193,7 +204,7 @@ export default function Table() {
               {paid === clients ? 'Addition réglée, merci !' : `Addition : ${paid} / ${clients} ont payé`}
             </p>
           ) : (
-            <p className="muted">Bienvenue, touchez votre zone pour commander</p>
+            <p className="muted">Bienvenue · Scannez le QR de votre place</p>
           )}
         </div>
         <div className="center-logo">
@@ -232,6 +243,55 @@ export default function Table() {
         />
       )}
     </div>
+  )
+}
+
+// Le centre pendant la commande : un bouton rond, avec une pastille par place autour,
+// placée du côté de la place. Vert quand la personne a validé. Le texte est écrit
+// deux fois, une moitié tournée pour les places d'en face.
+function SendHub({ topSeats, bottomSeats, clients, ready, validated, total, onSend }) {
+  const stateOf = (seat) => {
+    const c = clients.find((x) => x.seat === seat)
+    if (!c?.clientId) return 'free'
+    return c.validated ? 'ok' : 'on'
+  }
+  const dot = (seat, row, i, n) => {
+    const side = n === 1 ? 'mid' : i === 0 ? 'left' : 'right'
+    const state = stateOf(seat)
+    return (
+      <span key={seat} className={`v4-dot ${row} ${side} ${state}`} title={'Place ' + seat}>
+        {state === 'ok' ? <CheckSmall /> : <span className={row === 'top' ? 'flipped' : ''}>{seat}</span>}
+      </span>
+    )
+  }
+  const label = ready ? 'Envoyer' : `${validated} / ${total}`
+  return (
+    <div className="v4-hub">
+      {topSeats.map((s, i) => dot(s, 'top', i, topSeats.length))}
+      <button className={'v4-send' + (ready ? ' ready' : '')} disabled={!ready} onClick={onSend}
+        aria-label={ready ? 'Envoyer la commande en cuisine' : `${validated} sur ${total} ont validé`}>
+        <span className="v4-send-half flipped" aria-hidden="true">{label}</span>
+        <span className="v4-send-icon" aria-hidden="true">{ready ? <SendIcon /> : <CheckSmall />}</span>
+        <span className="v4-send-half" aria-hidden="true">{label}</span>
+      </button>
+      {bottomSeats.map((s, i) => dot(s, 'bottom', i, bottomSeats.length))}
+    </div>
+  )
+}
+
+function SendIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 12h15" /><path d="m13 6 6 6-6 6" />
+    </svg>
+  )
+}
+
+function CheckSmall() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </svg>
   )
 }
 

@@ -4,8 +4,11 @@ import Countdown from './Countdown.jsx'
 
 export default function RequestStatus({ item }) {
   const r = item.request
+  if (r?.status === 'serveur') {
+    return <Countdown deadline={r.deadline} label="Demande au serveur" />
+  }
   if (r?.status === 'en_attente') {
-    return <Countdown deadline={r.deadline} label="Demande en cuisine" />
+    return <Countdown deadline={r.deadline} label={r.forwarded ? 'Le serveur a demandé à la cuisine' : 'Demande en cuisine'} />
   }
   if (r?.status === 'alternative') {
     return <div className="req editing">Le chef propose : {findDish(r.proposalDishId)?.name ?? 'un autre plat'} · Réponse attendue</div>
