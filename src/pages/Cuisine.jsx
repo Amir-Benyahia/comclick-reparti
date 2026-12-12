@@ -11,9 +11,9 @@ import './cuisine.css'
 
 // Durées indicatives pour ordonner le travail, à ajuster en cuisine.
 const PREP_MINUTES = {
-  burrata: 5, veloute: 8, tartare: 8,
-  boeuf: 15, bar: 12, risotto: 14,
-  fondant: 7, tarte: 3, pavlova: 5,
+  burrata: 5, veloute: 8, tartare: 8, carpaccio: 6, chevre: 9,
+  boeuf: 15, bar: 12, risotto: 14, poulet: 18, pates: 12,
+  fondant: 7, tarte: 3, pavlova: 5, tiramisu: 4, cremebrulee: 5,
 }
 function elapsed(ms, now) {
   if (!ms || !Number.isFinite(ms) || ms === Number.MAX_SAFE_INTEGER) return '—'
