@@ -109,19 +109,19 @@ export default function Reception() {
         const old = prev.find((x) => x.id === r.id)
         if (!old && r.status === 'en_attente') {
           setLiveNotif({
-            title: 'Nouvelle demande de réservation',
+            title: 'Nouvelle réservation',
             text: `${r.name} · ${formatDay(r.date)} à ${r.time} · ${r.guests} pers. (${r.placement})`,
             resaId: r.id,
           })
         } else if (old && old.status === 'alternative' && r.status === 'confirmee') {
           setLiveNotif({
-            title: 'Alternative acceptée par le client',
+            title: 'Alternative acceptée',
             text: `${r.name} a confirmé : ${formatDay(r.date)} à ${r.time} (${r.placement}) · Table ${r.tableIds.join(' + ')}`,
             resaId: r.id,
           })
         } else if (old && old.status === 'alternative' && r.status === 'refusee') {
           setLiveNotif({
-            title: 'Alternative refusée par le client',
+            title: 'Alternative refusée',
             text: `${r.name} a décliné l'alternative proposée.`,
             resaId: r.id,
           })
@@ -310,7 +310,7 @@ export default function Reception() {
         <div>
           <a className="rx-logo" href="/">COMCLICK</a>
           <p className="muted small rx-eyebrow">RÉCEPTION &amp; ACCUEIL</p>
-          <h1>L'accueil <em>en salle.</em></h1>
+          <h1>Réception</h1>
           <p className="muted small">
             Validation des réservations, contrôle des disponibilités et gestion des tables en temps réel.
           </p>
@@ -466,8 +466,8 @@ export default function Reception() {
 
           {filteredResas.length === 0 ? (
             <section className="card rx-empty">
-              <h2>Aucune réservation dans cette vue</h2>
-              <p className="muted">Les nouvelles demandes effectuées depuis l'appli client (/app) apparaîtront ici en direct.</p>
+              <h2>Aucune réservation</h2>
+              <p className="muted"></p>
             </section>
           ) : (
             <div className="rx-resa-list">
@@ -801,7 +801,7 @@ export default function Reception() {
       {tab === 'dispos' && (
         <section>
           <div className="card">
-            <h3 className="first">Choisir un jour</h3>
+            <h3 className="first">Date</h3>
             <div className="days">
               {nextDays().map((d) => (
                 <button
@@ -991,7 +991,7 @@ export default function Reception() {
                     Demande initiale : {formatDay(r.date)} à {r.time} · {r.placement}
                   </p>
 
-                  <h3>Nouvel emplacement</h3>
+                  <h3>Emplacement</h3>
                   <div className="chips">
                     {PLACEMENTS.map((p) => (
                       <button
@@ -1019,7 +1019,7 @@ export default function Reception() {
                     ))}
                   </div>
 
-                  <h3>Nouveau créneau horaire</h3>
+                  <h3>Horaire</h3>
                   {Object.entries(SERVICES).map(([k, srv]) => (
                     <div key={k} className="service">
                       <div className="muted small">{srv.label}</div>
