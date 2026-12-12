@@ -175,9 +175,7 @@ export default function Mobile() {
             onOpen={() => setDietOpen(true)} onToggle={toggleDiet}
             onAllergies={(v) => { setAllergies(v); setDietSaved(false) }} onSave={saveDiet}
           />
-          <p className="phone-howto">
-            <span aria-hidden="true">♡</span> Ajoutez les plats qui vous tentent. Ils s'affichent dans votre zone sur la table, vous choisissez là-bas.
-          </p>
+          <p className="phone-howto">♡ Choix final sur la table</p>
           <div className="phone-cats">
             {CATEGORIES.map((c) => (
               <button key={c} className={c === category ? 'on' : ''} onClick={() => setCategory(c)}>
