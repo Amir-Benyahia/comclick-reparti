@@ -832,9 +832,9 @@ io.on('connection', (socket) => {
 
   socket.on(MSG.DRINK_SERVED, ({ tableId, orderId } = {}, reply) => {
     const table = tables[tableId]
-    const order = table?.drinkOrders?.find((o) => o.id === orderId && !o.served)
-    if (!owns(tableId) || !table?.open || !order) return reply?.({ error: 'Commande de boissons introuvable.' })
-    order.served = true
+    const pending = (table?.drinkOrders ?? []).filter((o) => !o.served && (!orderId || o.id === orderId))
+    if (!owns(tableId) || !table?.open || !pending.length) return reply?.({ error: 'Commande de boissons introuvable.' })
+    for (const order of pending) order.served = true
     sendTable(tableId)
     reply?.({ ok: true })
   })

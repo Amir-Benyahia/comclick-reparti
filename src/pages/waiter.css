@@ -15,7 +15,7 @@
 
 .waiter-booking-actions{display:flex;flex-direction:column;gap:6px;align-items:flex-end}.waiter-card button.waiter-secondary{background:#e8e2d6;color:#29251f}.waiter-success{padding:10px;background:#e4eee6;border-radius:8px}
 .waiter-task-drinks{border-left-color:#b86641;background:#fff8ee}.waiter-task-drinks .task-actions button{background:#b86641}
-.drink-task-lines{margin-top:4px;display:flex;flex-direction:column;gap:2px}.drink-task-lines p{margin:0}
+.drink-task-lines{margin-top:4px;display:flex;flex-direction:column;gap:2px}.drink-task-lines p{margin:0}.drink-task-lines strong{color:#25332d;font-weight:700}
 
 .reservation-badge{background:#b91c1c;color:white;border-radius:20px;padding:2px 7px;margin-left:6px}.plan-table{display:grid;gap:4px;padding:12px;border:1px solid #bbb;border-radius:10px}.plan-table.free{background:#dcfce7;color:#14532d}.plan-table.occupied{background:#dbeafe;color:#1e3a8a}.plan-table.ending{background:#fef3c7;color:#92400e}.serving-panel{position:fixed;inset:auto 10px 10px;max-height:80vh;overflow:auto;z-index:20;box-shadow:0 0 0 100vmax #0006}.serving-plan{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.serving-plan article{border:1px solid #aaa;border-radius:12px;padding:12px}
 /* V3: tactile, sobre, contraste et actions accessibles. */

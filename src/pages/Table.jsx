@@ -158,10 +158,13 @@ export default function Table() {
   // se lie directement à la zone qui est devant le client.
   const zone = (seat, flipped) => (
     <SeatZone
+      tableId={tableId}
+      connected={connected}
       seat={seat}
       client={table.clients.find((c) => c.seat === seat)}
       items={table.items.filter((i) => i.seat === seat && !i.sharedWith)}
       shared={table.items.filter((i) => i.sharedWith?.includes(seat))}
+      drinkOrders={table.drinkOrders}
       flipped={flipped}
       roundOpen={roundOpen}
       canValidate={canValidate(table, seat)}
@@ -182,7 +185,6 @@ export default function Table() {
             connected={connected}
             drinksSent={drinksSent}
             assistance={!!table.assistance}
-            onDrinks={() => setDrinksSide('left')}
             onCall={() => socket.emit(MSG.ASSIST_REQUEST, { tableId })}
           />
           <div className="muted v4-table-name">
@@ -251,7 +253,6 @@ export default function Table() {
             connected={connected}
             drinksSent={drinksSent}
             assistance={!!table.assistance}
-            onDrinks={() => setDrinksSide('right')}
             onCall={() => socket.emit(MSG.ASSIST_REQUEST, { tableId })}
           />
         </div>
@@ -261,19 +262,6 @@ export default function Table() {
         <div className={`row${bottomSeats.length === 1 ? ' single-seat' : ''}`}>
           {bottomSeats.map((seat) => <div className="table-seat-slot" key={seat}>{zone(seat, false)}</div>)}
         </div>
-      )}
-
-      {drinksSide && (
-        <DrinksModal
-          tableId={tableId}
-          side={drinksSide}
-          seatCount={seatCount}
-          clients={table.clients}
-          drinkOrders={table.drinkOrders}
-          connected={connected}
-          onClose={() => setDrinksSide(null)}
-          onSent={handleDrinksSent}
-        />
       )}
 
       {recap && <Recap items={recap} topSeats={topSeats} bottomSeats={bottomSeats} />}
@@ -746,21 +734,23 @@ function DrinkStrip({ tableId, seat, connected, onClose, onSent }) {
 }
 
 /**
- * Raccourcis symétriques boissons et appel serveur affichés à gauche et à droite de la table.
+ * Raccourcis symétriques affichés à gauche et à droite de la table (appel serveur, et boissons en vue service).
  */
 function TableQuickActions({ connected, drinksSent, assistance, onDrinks, onCall }) {
   return (
     <div className="table-center-actions">
-      <button
-        type="button"
-        className={'table-icon-btn drinks' + (drinksSent ? ' sent' : '')}
-        disabled={!connected}
-        onClick={onDrinks}
-        aria-label="Boissons"
-        title={drinksSent ? 'Boissons envoyées ✓' : 'Boissons'}
-      >
-        <DrinkIcon />
-      </button>
+      {onDrinks && (
+        <button
+          type="button"
+          className={'table-icon-btn drinks' + (drinksSent ? ' sent' : '')}
+          disabled={!connected}
+          onClick={onDrinks}
+          aria-label="Boissons"
+          title={drinksSent ? 'Boissons envoyées ✓' : 'Boissons'}
+        >
+          <DrinkIcon />
+        </button>
+      )}
       <button
         type="button"
         className={'table-icon-btn bell' + (assistance ? ' called' : '')}
