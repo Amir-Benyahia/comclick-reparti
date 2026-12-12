@@ -1,0 +1,47 @@
+/* Téléphone v4 : onglets Carte / Ma commande, carte avec photos et présélection.
+   Ce fichier est à part pour ne pas se perdre dans les fusions de index.css. */
+
+.phone-tabs { position: sticky; top: 49px; z-index: 7; display: flex; gap: 6px; max-width: 560px; margin: 0 auto;
+  padding: 10px 16px; background: #f7f0e4ee; backdrop-filter: blur(8px); }
+.phone-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px;
+  border-radius: 999px; background: #efe4d6; color: #6e5646; border: 0; font-size: .92rem; font-weight: 600; }
+.phone-tabs button.on { background: var(--ph-terra); color: #fff; }
+.phone-tabs b { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center;
+  font-size: .72rem; background: #fffaf3; color: var(--ph-terra); }
+
+.phone-howto { margin: 2px 2px 0; display: flex; gap: 8px; align-items: flex-start; font-size: .82rem; line-height: 1.4; color: var(--ph-soft); }
+.phone-howto span { color: var(--ph-terra); font-size: 1rem; line-height: 1.2; }
+
+.phone-cats { display: flex; gap: 6px; }
+.phone-cats button { position: relative; flex: 1; min-height: 40px; border-radius: 12px; background: var(--ph-card); color: #6e5646;
+  border: 1px solid var(--ph-line); font-size: .88rem; }
+.phone-cats button.on { background: #4a2a1d; border-color: #4a2a1d; color: #fff; }
+.phone-cats i { position: absolute; top: 6px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--ph-terra); }
+
+.phone-menu { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.phone-menu-dish { display: flex; gap: 12px; padding: 10px; border-radius: 16px; background: var(--ph-card); border: 1px solid var(--ph-line);
+  transition: border-color .2s, box-shadow .2s; }
+.phone-menu-dish img { width: 96px; height: 96px; border-radius: 12px; object-fit: cover; flex-shrink: 0; }
+.phone-menu-dish.picked { border-color: var(--ph-terra); box-shadow: 0 0 0 1px var(--ph-terra); }
+.phone-menu-dish.blocked img { filter: grayscale(.85); opacity: .6; }
+.phone-menu-dish.blocked .phone-dish-name { color: #9a8573; }
+.phone-menu-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.phone-menu-ing { margin: 0; font-size: .76rem; color: var(--ph-soft); line-height: 1.35; }
+.phone-menu-warn { margin: 0; align-self: flex-start; padding: 2px 8px; border-radius: 999px; font-size: .72rem; font-weight: 600;
+  background: #f8e6e0; color: #8c3a2f; }
+.phone-menu-warn.soft { background: #f7ecd9; color: #8a5a1c; }
+.phone-menu-foot { margin-top: auto; display: flex; align-items: center; gap: 8px; padding-top: 4px; }
+.phone-menu-price { font-family: Georgia, 'Times New Roman', serif; font-size: 1.05rem; color: #4a2a1d; }
+.phone-menu-ontable { font-size: .72rem; font-weight: 600; color: var(--ph-olive); }
+.phone-pick { margin-left: auto; min-height: 38px; padding: 7px 14px; border-radius: 999px; background: transparent; color: var(--ph-terra);
+  border: 1.5px solid #d6ab92; font-size: .85rem; font-weight: 600; }
+.phone-pick.on { background: var(--ph-terra); border-color: var(--ph-terra); color: #fff; }
+
+.phone-dish-photo { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+.phone-share { min-height: 38px; padding: 7px 11px; border-radius: 999px; background: transparent; color: #6e5646; border: 1px solid var(--ph-line); font-size: .8rem; }
+.phone-share:disabled { color: var(--ph-olive); border-color: #c9d6bd; opacity: 1; }
+.phone-menu-foot { flex-wrap: wrap; }
+.phone-menu-foot .phone-share { margin-left: auto; }
+.phone-menu-foot .phone-share + .phone-pick { margin-left: 0; }
+.phone-bill-ready { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-radius: 14px;
+  background: #e2ebdc; color: #3f5f36; font-weight: 600; font-size: .9rem; border: 0; text-align: left; }

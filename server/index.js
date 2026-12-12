@@ -25,11 +25,14 @@ const activeCourse = table => table.service?.category ?? orderedCourses(table)[0
 // Une table : { id, open, clients, items, linked, announced, seatLimit }
 //   linked    : la table couplée avec elle pour un groupe de 5 à 8, ou null
 //   announced : les régimes donnés à la réservation (privé, pour la cuisine)
-// Un client : { seat, validated, clientId (téléphone lié ou null), diets, allergies, editing, paid }
-// Un plat :   { id, dishId, seat, status, mods, request }
+// Un client : { seat, validated, clientId (téléphone lié ou null), diets, allergies, editing, paid, picks }
+//   picks : les plats présélectionnés sur le téléphone, montrés dans sa zone sur la table
+// Un plat :   { id, dishId, seat, status, mods, request, sharedWith }
+//   sharedWith : pour un plat à partager, les places qui le partagent (le prix est divisé)
 //   status  : choisi -> envoye -> preparation -> pret -> servi
 //   request : la demande de modification { mods, status, deadline }
-//             status : en_attente, acceptee, refusee, expiree
+//             status : serveur (le serveur doit répondre), en_attente (transmise à la cuisine),
+//                      acceptee, refusee, expiree
 const tables = {}
 function emptyTable(id, open = false, seatLimit = SEATS) {
   return { id, open, seatLimit, clients: [], items: [], drinkOrders: [], linked: null, announced: [], service: null }
@@ -132,7 +135,7 @@ function getClient(table, seat) {
 function openSeat(table, seat) {
   let client = getClient(table, seat)
   if (!client) {
-    client = { seat, validated: false, clientId: null, diets: [], allergies: '', editing: null, paid: false }
+    client = { seat, validated: false, clientId: null, diets: [], allergies: '', editing: null, paid: false, picks: [] }
     table.clients.push(client)
   }
   return client
@@ -490,6 +493,24 @@ io.on('connection', (socket) => {
     sendTable(tableId)
   })
 
+  // La table met un plat de la présélection dans la case de sa catégorie.
+  // Une case peut contenir plusieurs plats : toucher un plat déjà choisi le retire.
+  socket.on(MSG.ORDER_CHOOSE, ({ tableId, seat, dishId }) => {
+    const table = tables[tableId]
+    const client = getClient(table, seat)
+    if (!client || !findDish(dishId)) return
+    const current = table.items.find((i) => i.seat === seat && i.status === 'choisi' && !i.sharedWith && i.dishId === dishId)
+    if (current && isPending(current)) return
+    if (current) {
+      table.items = table.items.filter((i) => i.id !== current.id)
+      if (client.editing === current.id) client.editing = null
+    } else {
+      table.items.push({ id: Date.now() + Math.random(), dishId, seat, status: 'choisi', mods: null, request: null })
+    }
+    client.validated = false
+    sendTable(tableId)
+  })
+
   socket.on(MSG.ORDER_REMOVE, ({ tableId, seat, itemId }) => {
     const table = tables[tableId]
     const client = getClient(table, seat)
@@ -527,8 +548,27 @@ io.on('connection', (socket) => {
       for (const client of t.clients) {
         client.validated = false
         client.editing = null
+        client.picks = []
       }
     }
+    sendTable(tableId)
+  })
+
+  // Pendant le repas, un client recommande seul depuis sa zone (un dessert, un autre plat).
+  // Pas besoin que toute la table valide : seuls ses plats choisis partent en cuisine.
+  socket.on(MSG.ORDER_SEND_SEAT, ({ tableId, seat }) => {
+    const table = tables[tableId]
+    const client = getClient(table, seat)
+    const mine = table?.items.filter((i) => i.seat === seat && i.status === 'choisi') ?? []
+    if (!client || mine.length === 0 || mine.some(isPending)) return
+    for (const item of mine) { item.status = 'envoye'; item.sentAt = Date.now() }
+    if (!table.service || table.service.done) {
+      const next = orderedCourses(table).find((c) => mine.some((i) => courseOf(i) === c))
+      if (next) table.service = { category: next, servedAt: null, finishedAt: null }
+    }
+    client.validated = false
+    client.editing = null
+    client.picks = []
     sendTable(tableId)
   })
 
@@ -545,6 +585,51 @@ io.on('connection', (socket) => {
     if (client.clientId) return reply({ error: 'Un autre téléphone est déjà lié à cette place.' })
     client.clientId = clientId
     reply({ seat, diets: client.diets, allergies: client.allergies })
+    sendTable(tableId)
+  })
+
+  // La présélection se fait sur la carte du téléphone, le choix final sur la table.
+  socket.on(MSG.PICK_TOGGLE, ({ tableId, clientId, dishId }) => {
+    const client = tables[tableId]?.clients.find((c) => c.clientId === clientId)
+    if (!client || !findDish(dishId)) return
+    client.picks ??= []
+    client.picks = client.picks.includes(dishId)
+      ? client.picks.filter((id) => id !== dishId)
+      : [...client.picks, dishId].slice(-12)
+    sendTable(tableId)
+  })
+
+  // Partage : un client propose un plat depuis son téléphone, il arrive au centre de la table.
+  // Les autres le glissent vers leur zone pour le partager, le prix est divisé entre eux.
+  socket.on(MSG.SHARE_PROPOSE, ({ tableId, clientId, dishId }) => {
+    const table = tables[tableId]
+    const client = table?.clients.find((c) => c.clientId === clientId)
+    if (!client || !findDish(dishId)) return
+    const open = table.items.filter((i) => i.sharedWith && i.status === 'choisi')
+    if (open.some((i) => i.dishId === dishId) || open.length >= 4) return
+    table.items.push({ id: Date.now() + Math.random(), dishId, seat: client.seat, status: 'choisi', mods: null, request: null, sharedWith: [client.seat] })
+    client.validated = false
+    sendTable(tableId)
+  })
+
+  socket.on(MSG.SHARE_JOIN, ({ tableId, seat, itemId }) => {
+    const table = tables[tableId]
+    const client = getClient(table, seat)
+    const item = table?.items.find((i) => i.id === itemId)
+    if (!client?.clientId || !item?.sharedWith || item.status !== 'choisi' || item.sharedWith.includes(seat)) return
+    item.sharedWith = [...item.sharedWith, seat].sort((a, b) => a - b)
+    for (const c of table.clients) if (item.sharedWith.includes(c.seat)) c.validated = false
+    sendTable(tableId)
+  })
+
+  socket.on(MSG.SHARE_LEAVE, ({ tableId, seat, itemId }) => {
+    const table = tables[tableId]
+    const item = table?.items.find((i) => i.id === itemId)
+    if (!item?.sharedWith?.includes(seat) || item.status !== 'choisi' || isPending(item)) return
+    item.sharedWith = item.sharedWith.filter((s) => s !== seat)
+    if (item.sharedWith.length === 0) table.items = table.items.filter((i) => i.id !== itemId)
+    else if (item.seat === seat) item.seat = item.sharedWith[0]
+    for (const c of table.clients) if (c.seat === seat || item.sharedWith.includes(c.seat)) c.validated = false
     sendTable(tableId)
   })
 
@@ -573,29 +658,45 @@ io.on('connection', (socket) => {
     sendTable(tableId)
   })
 
-  // Le téléphone envoie la modification. La cuisine a une minute pour répondre.
+  // Sans réponse dans la minute, la demande expire et le client peut choisir autre chose.
+  function expireLater(tableId, item, status) {
+    const request = item.request
+    setTimeout(() => {
+      if (item.request === request && request.status === status) {
+        request.status = 'expiree'
+        sendTable(tableId)
+      }
+    }, EDIT_DELAY_MS)
+  }
+
+  // Le téléphone envoie la modification. Les options prédéfinies (cuisson, retirer
+  // un ingrédient) sont acceptées tout de suite. Une précision libre part au serveur,
+  // qui a une minute pour répondre ou pour la transmettre à la cuisine.
   socket.on(MSG.EDIT_REQUEST, ({ tableId, clientId, itemId, mods }) => {
     const table = tables[tableId]
     const client = table?.clients.find((c) => c.clientId === clientId)
     const item = table?.items.find((i) => i.id === itemId)
     if (!client || !item || item.seat !== client.seat || client.editing !== itemId) return
 
-    // La cuisine valide les commentaires libres ; les options prédéfinies sont immédiates.
     const needsAnswer = !!mods?.note?.trim()
-    item.request = { mods, status: needsAnswer ? 'en_attente' : 'acceptee', deadline: needsAnswer ? Date.now() + EDIT_DELAY_MS : null }
+    item.request = { mods, status: needsAnswer ? 'serveur' : 'acceptee', deadline: needsAnswer ? Date.now() + EDIT_DELAY_MS : null }
     if (!needsAnswer) item.mods = mods
     client.editing = null
     client.validated = false
     sendTable(tableId)
+    if (needsAnswer) expireLater(tableId, item, 'serveur')
+  })
 
-    if (needsAnswer) {
-      setTimeout(() => {
-        if (item.request?.status === 'en_attente') {
-          item.request.status = 'expiree'
-          sendTable(tableId)
-        }
-      }, EDIT_DELAY_MS)
-    }
+  // Le serveur ne connaît pas la réponse : il passe la demande à la cuisine, qui a une minute.
+  socket.on(MSG.EDIT_FORWARD, ({ tableId, itemId }, reply) => {
+    const item = tables[tableId]?.items.find((i) => i.id === itemId)
+    if (!isWaiter() || item?.request?.status !== 'serveur') return reply?.({ error: 'Demande indisponible.' })
+    item.request.status = 'en_attente'
+    item.request.forwarded = true
+    item.request.deadline = Date.now() + EDIT_DELAY_MS
+    sendTable(tableId)
+    expireLater(tableId, item, 'en_attente')
+    reply?.({ ok: true })
   })
 
   // L'addition : chacun paie sa part, ou une personne paie pour toute la table.
