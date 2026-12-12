@@ -85,3 +85,14 @@
   .kitchen-v4 .k4-action { width:100%; }
   .kitchen-v4 .k4-dish-title { flex-direction:column; align-items:flex-start; gap:5px; }
 }
+
+/* Version épurée : priorité au contenu, pas aux introductions. */
+.kitchen-v4 .k4-header { padding-top: 15px; }
+.kitchen-v4 .k4-brandline { margin-bottom: 10px; }
+.kitchen-v4 .k4-heading { padding-bottom: 13px; }
+.kitchen-v4 .k4-heading h1 { font-size: clamp(1.7rem, 3vw, 2.5rem); }
+.kitchen-v4 .k4-ticket-head { padding-top: 14px; padding-bottom: 12px; }
+.kitchen-v4 .k4-ticket-metrics { margin-top: 10px; }
+.kitchen-v4 .k4-priority { cursor: help; }
+.kitchen-v4 .k4-overview div { padding: 8px 13px; }
+.kitchen-v4 .k4-toolbar { margin-bottom: 12px; }
