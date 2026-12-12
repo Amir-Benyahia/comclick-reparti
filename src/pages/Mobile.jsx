@@ -114,17 +114,17 @@ export default function Mobile() {
   const togglePick = (dishId) => socket.emit(MSG.PICK_TOGGLE, { tableId, clientId, dishId })
 
   // Où en est la commande, en une phrase.
-  let step = { label: picks.length ? 'Faites votre choix sur la table' : 'Choisissez sur la carte', tone: '' }
+  let step = { label: picks.length ? 'Validez sur la table' : 'Choisir un plat', tone: '' }
   if (drafts.length > 0) {
     step = me?.validated
-      ? { label: 'Validée, en attente des autres convives', tone: 'ok' }
-      : { label: 'Pensez à valider sur la table', tone: 'todo' }
+      ? { label: 'Validé ✓', tone: 'ok' }
+      : { label: 'À valider sur la table', tone: 'todo' }
   } else if (myItems.some((i) => i.status === 'envoye' || i.status === 'preparation')) {
     step = { label: 'En cuisine', tone: 'cook' }
   } else if (myItems.some((i) => i.status === 'pret')) {
-    step = { label: 'Prêt, le serveur arrive', tone: 'ok' }
+    step = { label: 'Prêt ✓', tone: 'ok' }
   } else if (mealDone) {
-    step = { label: me?.paid ? 'Payé, merci !' : 'Repas terminé · addition prête', tone: 'ok' }
+    step = { label: me?.paid ? 'Payé, merci !' : 'Addition prête', tone: 'ok' }
   } else if (myItems.length > 0) {
     step = { label: 'Bon appétit', tone: 'ok' }
   } else if (myDrinkLines.some((it) => !it.served)) {
@@ -146,7 +146,7 @@ export default function Mobile() {
         </span>
       </header>
 
-      {table && !table.open && <p className="phone-empty">La table n'est pas encore ouverte.</p>}
+      {table && !table.open && <p className="phone-empty">Table fermée</p>}
       {error && <p className="phone-error">{error}</p>}
 
       {seat && (
@@ -168,7 +168,7 @@ export default function Mobile() {
             </div>
           )}
           {mealDone && !me?.paid && (
-            <button className="phone-bill-ready" onClick={() => setTab('commande')}>L'addition est prête <span aria-hidden="true">→</span></button>
+            <button className="phone-bill-ready" onClick={() => setTab('commande')}>Voir l’addition <span aria-hidden="true">→</span></button>
           )}
           <DietCard
             diets={diets} allergies={allergies} saved={dietSaved} open={dietOpen}
@@ -247,7 +247,7 @@ export default function Mobile() {
           {myItems.length === 0 && myDrinkLines.length === 0 ? (
             <div className="phone-empty-card">
               <span className="phone-empty-icon" aria-hidden="true">☞</span>
-              <p>Ajoutez des plats depuis la carte, puis choisissez-les sur la table.<br />Ils apparaîtront ici tout de suite.</p>
+              <p>Aucun plat sélectionné.</p>
             </div>
           ) : (
             <ul className="phone-dishes">
@@ -318,7 +318,7 @@ export default function Mobile() {
 
           {others.length > 0 && (
             <section className="phone-card">
-              <h2>À la table</h2>
+              <h2>Sur la table</h2>
               {others.map((o) => (
                 <div key={o.seat} className="phone-other">
                   <p className="phone-other-seat">Place {o.seat}</p>
@@ -364,14 +364,14 @@ export default function Mobile() {
   )
 }
 
-// Régime et allergies : seule la cuisine les voit, la carte s'en sert pour prévenir.
+// Régimes · Allergies : seule la cuisine les voit, la carte s'en sert pour prévenir.
 function DietCard({ diets, allergies, saved, open, onOpen, onToggle, onAllergies, onSave }) {
   const hasDiet = diets.length > 0 || allergies.trim() !== ''
   return (
     <section className="phone-card">
       <div className="phone-card-head">
         <div>
-          <h2>Régime et allergies</h2>
+          <h2>Régimes · Allergies</h2>
           <p className="phone-sub">
             {hasDiet && saved
               ? [...diets, allergies.trim() && `allergie : ${allergies.trim()}`].filter(Boolean).join(' · ')
@@ -389,7 +389,7 @@ function DietCard({ diets, allergies, saved, open, onOpen, onToggle, onAllergies
           </div>
           <label className="phone-field">
             Allergies
-            <input value={allergies} placeholder="Par exemple : arachides, noisettes" onChange={(e) => onAllergies(e.target.value)} />
+            <input value={allergies} placeholder="Allergies (ex. noisettes)" onChange={(e) => onAllergies(e.target.value)} />
           </label>
           <button className="phone-primary" onClick={onSave}>Enregistrer et prévenir la cuisine</button>
         </div>
