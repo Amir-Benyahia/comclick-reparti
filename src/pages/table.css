@@ -331,3 +331,98 @@
 .tabletop .v4-drink-stepper button:not(:disabled):hover { background: #e6d1b7; }
 .tabletop .v4-drink-stepper span { min-width: 14px; text-align: center; font-size: .8rem; font-weight: 700; }
 .tabletop .v4-drinks-foot { min-height: 36px; margin-top: auto; }
+
+/* ------------------------------------------------------------------
+   Responsive : la table doit tenir sur des écrans plus petits que celui du Mac
+   (PC Windows en 1366 x 768 ou en 1920 x 1080 zoomé à 125 / 150 %, tablettes).
+   Les zones gardent toujours leur pied (total + Valider) et la présélection
+   reste lisible : si la place manque, c'est le milieu de la zone qui défile.
+   ------------------------------------------------------------------ */
+body .tabletop { height: 100vh; height: 100dvh; }
+body .tabletop .zone.v4 { overflow: hidden; }
+body .tabletop .zone.v4 .v4-courses { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #dcc6ad transparent; }
+body .tabletop .zone.v4 .v4-course { min-height: auto; }
+body .tabletop .zone.v4 .v4-picks { flex-shrink: 0; overflow: visible; }
+body .tabletop .zone.v4 .v4-head, body .tabletop .zone.v4 .v4-foot { flex-shrink: 0; }
+body .tabletop .zone.v4 .v4-drinks-grid { scrollbar-width: thin; scrollbar-color: #dcc6ad transparent; }
+
+/* Écrans de portable (hauteur utile sous ~820 px) */
+@media (max-height: 820px) {
+  body .tabletop { gap: 8px; padding: 8px; }
+  body .tabletop .zone.v4 { padding: 8px 12px 8px; gap: 6px; }
+  body .tabletop .zone.v4 .v4-seat-name { font-size: 1.08rem; }
+  body .tabletop .zone.v4 .v4-head { min-height: 22px; }
+  body .tabletop .zone.v4 .v4-slot { min-height: 68px; }
+  body .tabletop .zone.v4 .v4-slot-dish img { height: clamp(40px, 7vh, 72px); }
+  body .tabletop .zone.v4 .v4-slot-text { padding: 4px 7px 5px; }
+  body .tabletop .zone.v4 .v4-foot { min-height: 34px; }
+  body .tabletop .zone.v4 .v4-validate { padding: 6px 15px; font-size: .86rem; }
+  body .tabletop .zone.v4 .v4-pick { padding-top: 3px; padding-bottom: 3px; font-size: .74rem; }
+  body .tabletop .zone.v4 .v4-pick img { width: 24px; height: 24px; }
+  body .tabletop .center { padding: 6px; }
+  body .tabletop .v4-hub { width: 180px; height: 98px; }
+  body .tabletop .v4-send { width: 86px; height: 86px; }
+  body .tabletop .v4-send-half { font-size: .82rem; }
+  body .tabletop .v4-dot { width: 26px; height: 26px; font-size: .72rem; }
+  body .tabletop .v4-dot.mid { left: calc(50% - 13px); }
+  body .tabletop .v4-share-plate { width: 60px; height: 60px; border-width: 3px; }
+  body .tabletop .v4-share-hint { font-size: .58rem; }
+  body .tabletop .table-icon-btn { width: 44px; height: 44px; }
+  body .tabletop .zone.v4.empty { padding: 12px; gap: 16px; }
+  body .tabletop .zone.v4.empty .v4-qr svg { width: 92px; height: 92px; }
+}
+
+/* Petits écrans (1280 x 720 zoomé, 1366 x 768 avec la barre des tâches) */
+@media (max-height: 680px) {
+  body .tabletop .zone.v4 { padding: 6px 10px; gap: 4px; }
+  body .tabletop .zone.v4 .v4-course { gap: 4px; }
+  body .tabletop .zone.v4 .v4-course-label { font-size: .6rem; }
+  /* La photo passe à gauche du nom pour gagner de la hauteur */
+  body .tabletop .zone.v4 .v4-slot { min-height: 46px; }
+  body .tabletop .zone.v4 .v4-slot:not(.multi) .v4-slot-dish { flex-direction: row; align-items: center; min-height: 44px; }
+  body .tabletop .zone.v4 .v4-slot:not(.multi) .v4-slot-dish img { width: 52px; height: 44px; flex-shrink: 0; }
+  body .tabletop .zone.v4 .v4-slot:not(.multi) .v4-slot-text { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; gap: 0; padding: 3px 26px 3px 7px; }
+  body .tabletop .zone.v4 .v4-slot:not(.multi) .v4-slot-name { font-size: .74rem; -webkit-line-clamp: 2; }
+  body .tabletop .zone.v4 .v4-slot:not(.multi) .v4-slot-price { font-size: .7rem; }
+  body .tabletop .zone.v4 .v4-slot:not(.multi) .v4-remove { top: 50%; right: 3px; transform: translateY(-50%); width: 22px; height: 22px; font-size: .6rem; }
+  body .tabletop .zone.v4 .v4-slot:not(.multi) .v4-badge { top: auto; bottom: 2px; left: 2px; font-size: .56rem; padding: 1px 5px; max-width: 48px; }
+  body .tabletop .zone.v4 .v4-slot.multi { max-height: 104px; }
+  body .tabletop .zone.v4 .v4-slot.multi .v4-slot-dish img { height: 34px; }
+  body .tabletop .zone.v4 .v4-hint { gap: 4px; font-size: .8rem; }
+  body .tabletop .zone.v4 .v4-hint svg { width: 24px; height: 24px; }
+  body .tabletop .zone.v4 .v4-foot { min-height: 30px; }
+  body .tabletop .zone.v4 .v4-validate { padding: 5px 13px; font-size: .8rem; }
+  body .tabletop .zone.v4 .v4-total { font-size: .95rem; }
+  body .tabletop .v4-hub { width: 160px; height: 84px; }
+  body .tabletop .v4-send { width: 74px; height: 74px; }
+  body .tabletop .v4-send-half { font-size: .74rem; }
+  body .tabletop .v4-share-plate { width: 50px; height: 50px; }
+  body .tabletop .v4-share-hint { display: none; }
+  body .tabletop .center-logo { font-size: .9rem; }
+  body .tabletop .table-icon-btn { width: 40px; height: 40px; }
+  body .tabletop .zone.v4.empty .v4-qr { padding: 6px; }
+  body .tabletop .zone.v4.empty .v4-qr svg { width: 84px; height: 84px; }
+  body .tabletop .zone.v4.empty .v4-qr-text { font-size: .78rem; gap: 3px; }
+  body .tabletop .v4-edge-wrap > .v4-edge { height: 72px; }
+  body .tabletop .v4-edge-btn { width: 58px; height: 50px; }
+  body .tabletop .v4-chip { height: 44px; width: 150px; }
+  body .tabletop .v4-chip img { width: 34px; height: 34px; }
+}
+
+/* Tablettes et fenêtres étroites : les colonnes des zones se resserrent */
+@media (max-width: 1100px) {
+  body .tabletop .zone.v4 .v4-courses { gap: 6px; }
+  body .tabletop .zone.v4 .v4-pick span { font-size: .7rem; }
+  body .tabletop .v4-edge-text span { display: none; }
+  body .tabletop .v4-edge-btn { width: 56px; font-size: .62rem; }
+  body .tabletop .v4-chip { width: 138px; }
+  /* Bouton d'envoi du bandeau : juste l'icône tant que rien n'est choisi */
+  body .tabletop .v4-strip-send { padding: 7px 11px; font-size: .74rem; }
+  body .tabletop .v4-strip-send:disabled span { display: none; }
+}
+@media (max-width: 860px) {
+  body .tabletop .center { grid-template-columns: auto minmax(0, 1fr) auto; }
+  body .tabletop .v4-table-name, body .tabletop .logo-two-way { display: none; }
+  body .tabletop .zone.v4 .v4-course-label { letter-spacing: .08em; }
+  body .tabletop .v4-edge-status .v4-edge-text { display: none; }
+}
