@@ -1,3 +1,4 @@
+import ConnectionBadge from '../components/ConnectionBadge.jsx'
 // Le téléphone du client : son espace privé à table.
 // Onglet Carte : le client parcourt la carte avec les photos et présélectionne
 // des plats. Ils apparaissent en direct dans sa zone sur la table, où il fait
@@ -141,8 +142,9 @@ export default function Mobile() {
     <div className="phone-app">
       <header className="phone-top">
         <span className="phone-brand">COMCLICK</span>
-        <span className={'phone-conn' + (connected ? '' : ' off')}>
-          {connected ? (seat ? `Table ${tableId} · Place ${seat}` : `Table ${tableId}`) : 'Reconnexion…'}
+        <span className="phone-meta">
+          <span className="phone-location">Table {tableId}{seat ? ` · Place ${seat}` : ''}</span>
+          <ConnectionBadge connected={connected} />
         </span>
       </header>
 
@@ -234,7 +236,7 @@ export default function Mobile() {
           {/* Résumé de la commande */}
           <section className="phone-summary">
             <div>
-              <p className="phone-kicker"><span className="phone-live" /> En direct</p>
+              <p className="phone-kicker">Ma commande</p>
               <p className="phone-total">{fmtPrice(total)}</p>
               <p className="phone-count">{countParts.length ? countParts.join(' · ') : '0 plat'}</p>
             </div>
