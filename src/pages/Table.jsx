@@ -242,11 +242,6 @@ export default function Table() {
           )}
         </div>
         <div className="center-logo">
-          {/* Le logo est écrit deux fois pour être lu des deux côtés de la table. */}
-          <span className="logo-two-way">
-            <span className="flipped" aria-hidden="true">COMCLICK</span>
-            <span>COMCLICK</span>
-          </span>
           <ConnectionBadge connected={connected} />
           <TableQuickActions
             connected={connected}

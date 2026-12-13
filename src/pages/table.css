@@ -369,7 +369,7 @@ body .tabletop .zone.v4 .v4-drinks-grid { scrollbar-width: thin; scrollbar-color
   body .tabletop .v4-share-hint { font-size: .58rem; }
   body .tabletop .table-icon-btn { width: 44px; height: 44px; }
   body .tabletop .zone.v4.empty { padding: 12px; gap: 16px; }
-  body .tabletop .zone.v4.empty .v4-qr svg { width: 92px; height: 92px; }
+  body .tabletop .zone.v4.empty .v4-qr svg { width: 112px; height: 112px; }
 }
 
 /* Petits écrans (1280 x 720 zoomé, 1366 x 768 avec la barre des tâches) */
@@ -401,7 +401,7 @@ body .tabletop .zone.v4 .v4-drinks-grid { scrollbar-width: thin; scrollbar-color
   body .tabletop .center-logo { font-size: .9rem; }
   body .tabletop .table-icon-btn { width: 40px; height: 40px; }
   body .tabletop .zone.v4.empty .v4-qr { padding: 6px; }
-  body .tabletop .zone.v4.empty .v4-qr svg { width: 84px; height: 84px; }
+  body .tabletop .zone.v4.empty .v4-qr svg { width: 96px; height: 96px; }
   body .tabletop .zone.v4.empty .v4-qr-text { font-size: .78rem; gap: 3px; }
   body .tabletop .v4-edge-wrap > .v4-edge { height: 72px; }
   body .tabletop .v4-edge-btn { width: 58px; height: 50px; }
@@ -426,3 +426,9 @@ body .tabletop .zone.v4 .v4-drinks-grid { scrollbar-width: thin; scrollbar-color
   body .tabletop .zone.v4 .v4-course-label { letter-spacing: .08em; }
   body .tabletop .v4-edge-status .v4-edge-text { display: none; }
 }
+
+/* Moins de texte sur la table : la zone libre ne montre que son QR code,
+   la tête de zone ne garde que le bouton Boissons, l'aide n'est plus qu'une icône. */
+body .tabletop .zone.v4.empty { justify-content: center; align-items: center; }
+body .tabletop .zone.v4 .v4-head { justify-content: flex-end; }
+body .tabletop .zone.v4 .v4-hint svg { width: 42px; height: 42px; opacity: .55; }
