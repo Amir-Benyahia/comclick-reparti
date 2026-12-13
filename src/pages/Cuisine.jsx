@@ -242,7 +242,7 @@ export default function Cuisine() {
                         {item.sharedWith?.length > 0 && <span className="k4-shared" title="Une seule assiette à partager entre les convives">À partager · {item.sharedWith.length} pers.</span>}
                         <span className={`k4-state state-${item.status}`}>{({envoye: "À lancer", preparation: "En préparation", pret: "Prêt", choisi: "Demande"})[item.status] ?? item.status}</span>
                       </div>
-                      <p className="kitchen-priority-times"><span>≈ {PREP_MINUTES[item.dishId] ?? 8} min</span> <span>· ◷ {elapsed(item.sentAt, now)}</span>{current.name === 'Desserts' && ['tarte', 'pavlova'].includes(item.dishId) && priority(table,current.name).rank > 0 ? ' · Finition au service' : ''}</p>
+                      <p className="kitchen-priority-times"><span>≈ {PREP_MINUTES[item.dishId] ?? 8} min de préparation</span>{current.name === 'Desserts' && ['tarte', 'pavlova'].includes(item.dishId) && priority(table,current.name).rank > 0 ? ' · Finition au service' : ''}</p>
                       {item.sharedWith?.length > 0
                         ? <p className="kitchen-station-seats"><strong>1 plat à partager</strong> · Places : {item.sharedWith.map(seat => `P${seat}`).join(', ')}</p>
                         : count > 1 && <p className="kitchen-station-seats">Places : {seats.map((seat) => `P${seat}`).join(', ')}{seats.length < count ? ` · ${count} portions` : ''}</p>}
