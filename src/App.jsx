@@ -1,5 +1,6 @@
 // Accueil COMCLICK : présentation du restaurant et accès aux interfaces.
 import { Routes, Route, Link, Navigate, useParams } from 'react-router-dom'
+import DemoAdmin from './pages/DemoAdmin.jsx'
 import Table from './pages/Table.jsx'
 import Mobile from './pages/Mobile.jsx'
 import Cuisine from './pages/Cuisine.jsx'
@@ -83,6 +84,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/admin" element={<DemoAdmin />} />
       <Route path="/serveur" element={<Waiter />} />
       <Route path="/serveur/:waiterId" element={<WaiterRoute />} />
       <Route path="/reception" element={<Navigate to="/serveur/1" replace />} />

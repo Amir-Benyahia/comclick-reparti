@@ -30,6 +30,7 @@ export default function Table() {
 
   // On demande l'IP du PC au serveur pour que les QR marchent depuis un téléphone.
   useEffect(() => {
+    if (!['localhost', '127.0.0.1'].includes(location.hostname)) return
     fetch('/api/info').then((r) => r.json()).then((d) => setIp(d.ip)).catch(() => {})
   }, [])
 
@@ -148,7 +149,7 @@ export default function Table() {
         onCall={call}
         service={table.service}
         onFinish={finish}
-        qrUrl={(seat) => `http://${ip}:${location.port}/m/${tableId}/${seat}`}
+        qrUrl={(seat) => `${location.protocol}//${ip}${location.port ? `:${location.port}` : ""}/m/${tableId}/${seat}`}
       />
     )
   }
@@ -167,7 +168,7 @@ export default function Table() {
       flipped={flipped}
       roundOpen={roundOpen}
       canValidate={canValidate(table, seat)}
-      qrUrl={`http://${ip}:${location.port}/m/${tableId}/${seat}`}
+      qrUrl={`${location.protocol}//${ip}${location.port ? `:${location.port}` : ""}/m/${tableId}/${seat}`}
       actions={actions}
     />
   )

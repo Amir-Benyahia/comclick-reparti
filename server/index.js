@@ -4,6 +4,9 @@ import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'node:http'
+import { timingSafeEqual } from 'node:crypto'
+import { serveBuilt } from './static.js'
+import { buildDemo, DEMO_IDS } from './demo-state.js'
 import { networkInterfaces } from 'node:os'
 import { Server } from 'socket.io'
 import { findDish, findDrink } from '../shared/menu.js'
@@ -68,6 +71,7 @@ const http = createServer((req, res) => {
     res.end(JSON.stringify({ ip: localIp() }))
     return
   }
+  if (serveBuilt(req, res)) return
   res.writeHead(404)
   res.end()
 })
@@ -160,6 +164,23 @@ function unlink(table) {
 
 // ---------- Connexions ----------
 io.on('connection', (socket) => {
+  // Admin de démonstration : secret serveur, pas de réinitialisation globale.
+  socket.on('demo:initialize', (data, reply) => {
+    if (typeof reply !== 'function') return
+    const secret = process.env.COMCLICK_DEMO_TOKEN
+    const supplied = typeof data?.token === 'string' ? data.token : ''
+    if (!secret || Buffer.byteLength(secret) !== Buffer.byteLength(supplied) || !timingSafeEqual(Buffer.from(secret), Buffer.from(supplied))) return reply({error:'Accès admin refusé ou COMCLICK_DEMO_TOKEN non configuré.'})
+    if (data?.confirm !== true) return reply({error:'Confirmation requise.'})
+    const conflicts = DEMO_IDS.filter(id => tables[id].linked || ((tables[id].open || tables[id].items.length) && !tables[id].demo) || resas.reservations.some(r => r.status === 'installee' && r.tableIds.includes(id)))
+    if (conflicts.length) return reply({error:'Tables non démo ou couplées occupées : '+conflicts.join(', ')+'. Aucun changement.'})
+    try {
+      const fixture = buildDemo(emptyTable)
+      for (const id of DEMO_IDS) tables[id] = fixture[id]
+      for (const id of DEMO_IDS) sendTable(id)
+      reply({ok:true, tables:DEMO_IDS})
+    } catch (e) { reply({error:e.message}) }
+  })
+
   socket.on(MSG.JOIN, ({ role, tableId, deviceId }) => {
     // Un navigateur ne conserve pas les anciens salons lorsqu'il change d'écran.
     for (const room of socket.rooms) if (room !== socket.id) socket.leave(room)
