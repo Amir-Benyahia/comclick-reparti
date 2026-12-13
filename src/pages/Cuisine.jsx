@@ -149,6 +149,19 @@ export default function Cuisine() {
         || a.id - b.id
     })
 
+  // Historique des plats déjà servis sur les tables encore ouvertes.
+  // Les anciennes commandes restent dans l'état serveur ; elles ne doivent
+  // pas réapparaître parmi les préparations actives.
+  const servedHistory = tables
+    .filter(table => table.open)
+    .map(table => ({
+      id: table.id,
+      items: (table.items ?? []).filter(item =>
+        item.status === 'servi' && findDish(item.dishId)?.category === current.name),
+    }))
+    .filter(table => table.items.length > 0)
+    .sort((a, b) => a.id - b.id)
+
   const levels = [
     { key: 'all', label: 'Toutes', count: tickets.length },
     { key: 'now', label: 'À préparer', count: tickets.filter(t => priority(t, current.name).rank === 0).length },
@@ -275,6 +288,35 @@ export default function Cuisine() {
           </section>
         ))}
       </div>
+      {servedHistory.length > 0 && (
+        <section className="k4-history" aria-labelledby="k4-history-title">
+          <h2 id="k4-history-title">Commandes déjà servies</h2>
+          <p>Les anciennes commandes restent consultables tant que la table est ouverte. Elles ne sont plus à préparer.</p>
+          {servedHistory.map(table => (
+            <div className="k4-history-table" key={table.id}>
+              <h3>Table {table.id} <span>· Serveur {table.id <= 10 ? 1 : 2}</span></h3>
+              <ul>
+                {groupItems(table).map(group => {
+                  const item = group.first
+                  return (
+                    <li key={group.key}>
+                      <span className="k4-history-dish">{findDish(item.dishId)?.name ?? 'Plat inconnu'}</span>
+                      <span className="k4-history-meta">
+                        {item.sharedWith?.length
+                          ? `1 plat partagé · Places ${item.sharedWith.map(seat => 'P' + seat).join(', ')}`
+                          : group.items.length > 1
+                            ? `${group.items.length} portions · Places ${group.items.map(i => 'P' + i.seat).join(', ')}`
+                            : `Place P${item.seat}`}
+                      </span>
+                      <span className="k4-history-served">✓ Servi</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
     </main>
   )
 }
