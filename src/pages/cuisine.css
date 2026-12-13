@@ -96,3 +96,6 @@
 .kitchen-v4 .k4-priority { cursor: help; }
 .kitchen-v4 .k4-overview div { padding: 8px 13px; }
 .kitchen-v4 .k4-toolbar { margin-bottom: 12px; }
+
+/* Voyant placé dans l'en-tête Cuisine, sans second indicateur. */
+.kitchen-v4 .k4-brandline .badge.connection-dot {position:static; margin-left:auto;}
