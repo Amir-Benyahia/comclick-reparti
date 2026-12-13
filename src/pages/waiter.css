@@ -235,3 +235,46 @@
   .waiter-simple .waiter-progress {grid-template-columns:repeat(2,minmax(0,1fr));}
   .waiter-simple .waiter-stats.compact {grid-template-columns:repeat(2,minmax(0,1fr));}
 }
+
+
+/* État réseau discret en fonctionnement, plus visible en cas de coupure. */
+.waiter-simple .waiter-head .badge {
+  position:static;
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  flex-shrink:0;
+  padding:4px 2px;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  font-size:.78rem;
+  font-weight:650;
+  letter-spacing:0;
+}
+.waiter-simple .waiter-head .badge::before {
+  content:"";
+  display:inline-block;
+  width:9px;
+  height:9px;
+  flex-shrink:0;
+  border-radius:50%;
+}
+.waiter-simple .waiter-head .badge.ok {
+  background:transparent;
+  color:#547449;
+}
+.waiter-simple .waiter-head .badge.ok::before {
+  background:#658953;
+}
+.waiter-simple .waiter-head .badge.ko {
+  background:#fae3dc;
+  border:1px solid #e8baae;
+  border-radius:10px;
+  padding:7px 10px;
+  color:#a03e30;
+}
+.waiter-simple .waiter-head .badge.ko::before {
+  background:#c64836;
+  box-shadow:0 0 0 3px #c6483620;
+}
