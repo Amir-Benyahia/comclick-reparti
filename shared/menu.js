@@ -63,7 +63,7 @@ export function findDish(id) {
 
 // La photo d'un plat (photos libres de Wikimedia Commons, voir public/dish-photos/CREDITS.md).
 export function dishPhoto(id) {
-  return '/dish-photos/' + id + (['carpaccio', 'chevre', 'poulet', 'pates', 'tiramisu', 'cremebrulee'].includes(id) ? '.svg' : '.jpg')
+  return '/dish-photos/' + id + (['carpaccio', 'chevre', 'poulet', 'pates', 'tiramisu', 'cremebrulee'].includes(id) ? '_comclick.jpg' : '.jpg')
 }
 
 export const DRINK_CATEGORIES = ['Boissons froides', 'Boissons chaudes', 'Alcools']

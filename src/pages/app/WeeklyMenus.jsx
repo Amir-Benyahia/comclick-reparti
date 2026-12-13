@@ -1,7 +1,7 @@
 // Le menu du chef des 3 prochaines semaines, et la carte.
 import { useState } from 'react'
 import { nextWeeks, formatRange } from '../../../shared/weeklyMenus.js'
-import { CATEGORIES, MENU } from '../../../shared/menu.js'
+import { CATEGORIES, MENU, dishPhoto } from '../../../shared/menu.js'
 
 export default function WeeklyMenus({ onBook }) {
   const weeks = nextWeeks(3)
@@ -33,11 +33,14 @@ export default function WeeklyMenus({ onBook }) {
         {CATEGORIES.map((cat) => (
           <div key={cat}>
             <h3>{cat}</h3>
-            <ul className="list">
+            <div className="menu-photo-grid">
               {MENU.filter((d) => d.category === cat).map((d) => (
-                <li key={d.id}><span>{d.name}</span><span className="muted">{d.price} €</span></li>
+                <article className="menu-photo-card" key={d.id}>
+                  <img src={dishPhoto(d.id)} alt={d.name} loading="lazy" />
+                  <div><strong>{d.name}</strong><span>{d.price} €</span></div>
+                </article>
               ))}
-            </ul>
+            </div>
           </div>
         ))}
       </section>

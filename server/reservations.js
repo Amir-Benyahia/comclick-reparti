@@ -145,11 +145,16 @@ export function create(data, deviceId, occupied = []) {
     createdAt: Date.now(),
   }
   if (isPast(resa.date, resa.time)) return { error: 'Ce créneau est passé.' }
-  const account = accounts[deviceId]
-  if (!account || !validEmail(account.email)) return { error: 'Un compte avec e-mail et téléphone est requis.' }
-  resa.email = account.email
-  resa.name = account.name
-  resa.phone = account.phone
+  // Réservation sans compte : coordonnées saisies au moment de la demande.
+  // Deux réservations du même client ne peuvent se chevaucher.
+  const normalizedPhone = p => String(p ?? '').replace(/[^0-9+]/g, '')
+  if (reservations.some(r =>
+    blocksTable(r) && r.date === resa.date &&
+    ((deviceId && r.deviceId === deviceId) || normalizedPhone(r.phone) === normalizedPhone(resa.phone)) &&
+    overlaps(r, resa))) {
+    return { error: 'Vous avez déjà une réservation sur ce créneau.' }
+  }
+  resa.email = accounts[deviceId]?.email || ''
   resa.tableIds = chooseTables(resa.date, resa.time, guests, resa.placement, liveOccupied(resa.date, resa.time, occupied))
   if (!resa.tableIds.length) return { error: 'Ce créneau vient de devenir indisponible.' }
   resa.status = 'confirmee'
