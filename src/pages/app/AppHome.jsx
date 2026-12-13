@@ -64,7 +64,6 @@ export default function AppHome() {
   const connected = useJoin('app', undefined, deviceId)
   const [tab, setTab] = useState('reserver')
   const [mine, setMine] = useState({ account: null, resas: [], waitlist: [] })
-  const [editingAccount, setEditingAccount] = useState(false)
   useMessage(MSG.DEVICE_STATE, setMine)
 
   const alertsCount =
@@ -75,42 +74,27 @@ export default function AppHome() {
       <header className="app-head">
         <div>
           <a className="app-logo" href="/">COMCLICK</a>
-          {mine.account && (
-            <div className="muted small">
-              Bonjour, <strong>{mine.account.name}</strong> ·{' '}
-              <button type="button" className="link inline-link" onClick={() => setEditingAccount(!editingAccount)}>
-                {editingAccount ? 'Fermer' : 'Modifier'}
-              </button>
-            </div>
-          )}
+
         </div>
         <ConnectionBadge connected={connected} />
       </header>
 
       <main className="app-main">
-        {(!mine.account || editingAccount) && (
-          <AccountSetup onCreated={() => setEditingAccount(false)} />
-        )}
-
-        {mine.account && !editingAccount && (
-          <>
-            <Notices mine={mine} />
-            {tab === 'reserver' && <Booking account={mine.account} reservations={mine.resas} onSeeMine={() => setTab('mes')} />}
-            {tab === 'menus' && <WeeklyMenus onBook={() => setTab('reserver')} />}
-            {tab === 'mes' && <MyBookings mine={mine} />}
-          </>
-        )}
+        <>
+          <Notices mine={mine} />
+          {tab === 'reserver' && <Booking account={mine.account} reservations={mine.resas} onSeeMine={() => setTab('mes')} />}
+          {tab === 'menus' && <WeeklyMenus onBook={() => setTab('reserver')} />}
+          {tab === 'mes' && <MyBookings mine={mine} />}
+        </>
       </main>
 
-      {mine.account && (
-        <nav className="app-nav">
+      <nav className="app-nav">
           {TABS.map((t) => (
             <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
               {t.label}{t.id === 'mes' && alertsCount > 0 ? ` (${alertsCount})` : ''}
             </button>
           ))}
         </nav>
-      )}
     </div>
   )
 }
