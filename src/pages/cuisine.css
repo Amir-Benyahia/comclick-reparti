@@ -118,3 +118,16 @@
   font-size:.73rem;
   font-weight:750;
 }
+
+/* Historique visible des commandes servies, séparé du travail actif. */
+.kitchen-v4 .k4-history { margin-top:26px; padding:22px; background:#fffaf3; border:1px solid #e6d6c6; border-radius:17px; }
+.kitchen-v4 .k4-history h2 { margin:0 0 6px; font-family:Georgia,serif; color:#4a3022; font-size:1.55rem; }
+.kitchen-v4 .k4-history > p { margin:0 0 18px; color:#806b59; font-size:.86rem; }
+.kitchen-v4 .k4-history-table { padding:15px 0; border-top:1px solid #e9dacb; }
+.kitchen-v4 .k4-history-table h3 { margin:0 0 10px; font-family:Georgia,serif; font-size:1.1rem; }
+.kitchen-v4 .k4-history-table h3 span { color:#8b7563; font-family:inherit; font-size:.8rem; font-weight:normal; }
+.kitchen-v4 .k4-history-table ul { margin:0; padding:0; list-style:none; }
+.kitchen-v4 .k4-history-table li { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding:8px 0; }
+.kitchen-v4 .k4-history-dish { color:#4a3022; font-weight:700; }
+.kitchen-v4 .k4-history-meta { color:#806b59; font-size:.82rem; }
+.kitchen-v4 .k4-history-served { margin-left:auto; color:#4e7443; font-size:.8rem; font-weight:800; }
