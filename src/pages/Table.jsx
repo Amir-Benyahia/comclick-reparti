@@ -454,8 +454,15 @@ function MealMode({ tableId, topSeats, bottomSeats, seatClients = [], items, ass
   // Les plats en train d'être choisis dans un panneau ne comptent pas pour l'état du repas.
   const sent = items.filter((it) => it.status !== 'choisi')
   const categoryOf = (it) => findDish(it.dishId)?.category
-  // Une vague est prête quand un de ses plats attend d'être servi.
-  const readyWaves = CATEGORIES.filter((c) => sent.some((it) => categoryOf(it) === c && it.status === 'pret'))
+  // Une vague n'est annoncée prête que si TOUS ses plats envoyés
+  // (y compris les plats partagés, comptés une seule fois) sont prêts ou servis.
+  // Même règle que sur le poste Serveur : un seul plat prêt ne suffit pas.
+  const readyWaves = CATEGORIES.filter((c) => {
+    const waveItems = sent.filter((it) => categoryOf(it) === c)
+    return waveItems.some((it) => it.status === 'pret')
+      && waveItems.every((it) => it.status === 'pret' || it.status === 'servi')
+      && (!service?.category || service.category === c)
+  })
   const cooking = sent.some((it) => it.status === 'envoye' || it.status === 'preparation')
   const canFinish = !!service?.servedAt && !service?.finishedAt
   const requestedClear = !!service?.finishedAt
