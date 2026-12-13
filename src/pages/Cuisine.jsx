@@ -156,8 +156,6 @@ export default function Cuisine() {
     { key: 'later', label: 'Plus tard', count: tickets.filter(t => priority(t, current.name).rank === 2).length },
   ]
   const visibleTickets = tickets.filter(t => view === 'all' || priority(t, current.name).rank === ({ now: 0, early: 1, later: 2 }[view]))
-  const inProgress = tickets.reduce((n, t) => n + t.items.filter(i => i.status === 'preparation').length, 0)
-  const awaitingDecision = tickets.reduce((n, t) => n + t.items.filter(i => i.request?.status === 'en_attente').length, 0)
 
   function answerRequest(tableId, itemId, accepted) {
     socket.emit(MSG.EDIT_ANSWER, { tableId, itemId, accepted })
@@ -167,18 +165,10 @@ export default function Cuisine() {
     <main className="page kitchen-station-page kitchen-v4">
       <header className="k4-header">
         <div className="k4-brandline">
-          <span className="k4-station-label">Poste {current.name}</span>
           <ConnectionBadge connected={connected} />
         </div>
         <div className="k4-heading">
-          <div>
-            <h1>{current.name}</h1>
-          </div>
-          <div className="k4-overview" aria-label="Résumé du poste">
-            <div><strong>{tickets.length}</strong><span>Tables</span></div>
-            <div><strong>{inProgress}</strong><span>En cours</span></div>
-            <div><strong>{awaitingDecision}</strong><span>Demandes</span></div>
-          </div>
+          <h1>{current.name}</h1>
         </div>
         {/* Chaque cuisinier garde son poste : pas de navigation entre stations. */}
       </header>
