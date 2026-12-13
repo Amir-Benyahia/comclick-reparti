@@ -2,12 +2,12 @@
 // Usage : npm run demo:prepare
 // Vérification sans modification : npm run demo:verifier
 // Prérequis : npm run dev (serveur Socket.IO sur localhost:3001).
-// Ne touche qu'aux tables 1, 2 et 12, et refuse de remplacer des données existantes.
+// Ne touche qu'aux tables 1, 2, 11 et 12, et refuse de remplacer des données existantes.
 import { io } from 'socket.io-client'
 import { MSG } from '../shared/messages.js'
 import { findDish } from '../shared/menu.js'
 
-const TARGETS = [1, 2, 12]
+const TARGETS = [1, 2, 11, 12]
 const MENU = {
   1: [
     ['burrata', 'boeuf', 'fondant'],
@@ -16,6 +16,10 @@ const MENU = {
   2: [
     ['tartare', 'risotto', 'tarte'],
     ['tartare', 'risotto', 'tarte'],
+  ],
+  11: [
+    ['carpaccio', 'poulet', 'tiramisu'],
+    ['chevre', 'pates', 'cremebrulee'],
   ],
   12: [
     ['veloute', 'bar', 'pavlova'],
@@ -138,6 +142,29 @@ try {
     await ack(table2, MSG.COURSE_FINISHED, {tableId: 2})
     await waitFor('débarassage demandé T2', () => !!table(2)?.service?.finishedAt)
 
+    // Table 11 : entrées et plats réellement passés par le circuit
+    // cuisine -> serveur -> clients -> débarrassage. Les desserts sont
+    // donc le service ACTIF au démarrage (À préparer sur l'écran Desserts).
+    const waiter2 = await client('serveur', {deviceId: 2})
+    const table11 = await client('table', {tableId: 11})
+    for (const category of ['Entrées', 'Plats']) {
+      for (const item of items(11, category)) {
+        await sendAndWait(watcher, MSG.TICKET_START, {tableId: 11, itemId: item.id},
+          `préparation ${category} T11`, () => table(11).items.find(i => i.id === item.id)?.status === 'preparation')
+        await sendAndWait(watcher, MSG.TICKET_READY, {tableId: 11, itemId: item.id},
+          `${category} prêt T11`, () => table(11).items.find(i => i.id === item.id)?.status === 'pret')
+      }
+      await ack(waiter2, MSG.COURSE_START, {tableId: 11, category})
+      await waitFor(`service engagé ${category} T11`, () => table(11)?.serving?.category === category)
+      await ack(waiter2, MSG.COURSE_SERVED, {tableId: 11, category})
+      await waitFor(`${category} servi T11`, () => items(11, category).every(i => i.status === 'servi') && !!table(11)?.service?.servedAt)
+      await ack(table11, MSG.COURSE_FINISHED, {tableId: 11})
+      await waitFor(`fin ${category} T11`, () => !!table(11)?.service?.finishedAt)
+      await ack(waiter2, MSG.COURSE_CLEARED, {tableId: 11})
+      await waitFor(`débarrassage ${category} T11`, () => table(11)?.service?.category !== category)
+    }
+    console.log('✓ Table 11 : entrées et plats servis, desserts attendus')
+
     // Table 12 : boissons commandées, serveur 2 doit les apporter.
     const table12 = await client('table', {tableId: 12})
     await ack(table12, MSG.DRINK_ORDER, {
@@ -148,13 +175,16 @@ try {
 
     // Vérification finale avant d'annoncer le succès.
     if (!(table(1).service?.category === 'Entrées' && table(1).service.servedAt &&
-          table(2).service?.finishedAt && table(12).items.every(i => i.status === 'envoye'))) {
+          table(2).service?.finishedAt && table(12).items.every(i => i.status === 'envoye') &&
+          table(11).service?.category === 'Desserts' && items(11, 'Desserts').every(i => i.status === 'envoye') &&
+          items(11, 'Plats').every(i => i.status === 'servi'))) {
       throw new Error('Scénario partiellement initialisé. Contrôler les tables avant la démo.')
     }
     console.log('')
     console.log('SCÉNARIO PRÊT — ne redémarrez pas le serveur : les commandes sont en mémoire.')
     console.log('T1 (serveur 1) : entrées servies, bœufs à anticiper, desserts en attente.')
     console.log('T2 (serveur 1) : entrées terminées, débarrassage à confirmer.')
+    console.log('T11 (serveur 2) : entrées et plats servis/débarrassés, desserts À PRÉPARER.')
     console.log('T12 (serveur 2) : entrées à préparer, boissons à servir.')
     console.log('QR : les places 1 et 2 de chaque table sont libres pour de vrais téléphones.')
     console.log('Contrôle : npm run demo:verifier')
