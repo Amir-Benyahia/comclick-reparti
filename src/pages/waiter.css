@@ -20,3 +20,218 @@
 .reservation-badge{background:#b91c1c;color:white;border-radius:20px;padding:2px 7px;margin-left:6px}.plan-table{display:grid;gap:4px;padding:12px;border:1px solid #bbb;border-radius:10px}.plan-table.free{background:#dcfce7;color:#14532d}.plan-table.occupied{background:#dbeafe;color:#1e3a8a}.plan-table.ending{background:#fef3c7;color:#92400e}.serving-panel{position:fixed;inset:auto 10px 10px;max-height:80vh;overflow:auto;z-index:20;box-shadow:0 0 0 100vmax #0006}.serving-plan{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.serving-plan article{border:1px solid #aaa;border-radius:12px;padding:12px}
 /* V3: tactile, sobre, contraste et actions accessibles. */
 .waiter-simple{max-width:1120px;padding:24px 32px;background:#f5f5f0;color:#25332d;font-family:system-ui,sans-serif}.waiter-heading{margin:16px 0 24px}.waiter-heading h1{font-family:system-ui,sans-serif;font-size:32px;font-weight:650;letter-spacing:-1.5px}.waiter-heading .waiter-kicker{display:none}.waiter-heading p{font-size:13px;color:#68766d}.waiter-tabs{display:flex;gap:8px;border:0;background:#e9ece5;padding:6px;border-radius:18px;margin:12px 0 20px}.waiter-tabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border-radius:13px;background:transparent;font-size:14px;font-weight:600;position:relative}.waiter-tabs button.active{background:#234c40;color:white;box-shadow:0 3px 8px #18382c20}.waiter-card{border:1px solid #e4e8df;border-radius:18px;padding:16px 20px;box-shadow:0 2px 6px #203b3010}.waiter-page button{min-height:46px;font-weight:600;border-radius:12px}.waiter-simple h2{font-family:system-ui,sans-serif;font-weight:650;font-size:18px;letter-spacing:-.3px}.waiter-task{border-left:1px solid #e4e8df}.task-info,.task-actions{display:flex;align-items:center;gap:12px}.task-icon{display:grid;place-items:center;background:#edf3eb;color:#234c40;border-radius:14px;width:54px;height:54px;flex-shrink:0}.task-actions button{display:inline-flex;align-items:center;gap:5px}.waiter-task h3,.waiter-booking h3{font-size:16px;letter-spacing:0;text-transform:none}.waiter-task p{font-size:13px;color:#647168}.waiter-progress{grid-template-columns:repeat(4,1fr)}.waiter-progress div{font-size:12px}.booking-note{background:#f9f1dc;padding:8px;border-radius:8px}.waiter-simple input{min-height:46px}.reservation-badge{position:absolute;top:3px;right:4px;font-size:11px}.waiter-table-grid .plan-table{min-height:76px;text-align:center}.waiter-simple summary{min-height:36px}.waiter-simple .waiter-success{display:none}@media(max-width:700px){.waiter-simple{padding:12px}.waiter-tabs button{flex-direction:column;gap:3px;font-size:11px;min-height:62px}.waiter-task{flex-direction:row;align-items:center}.task-actions{flex-wrap:wrap;justify-content:flex-end}.task-icon{width:38px;height:38px}.waiter-progress{grid-template-columns:repeat(2,1fr)}}
+
+
+/* COMCLICK — cohérence visuelle avec Cuisine v4, Table et Téléphone.
+   Surcharge purement graphique : aucun événement, bouton ou état modifié. */
+.waiter-page.waiter-simple {
+  --w-bg:#f7f0e5; --w-surface:#fffaf3; --w-white:#fffdf9;
+  --w-ink:#4a3022; --w-muted:#836b58; --w-brand:#a95d3e;
+  --w-line:#e6d6c6; --w-green:#5c7d4e;
+  max-width:1240px;
+  min-height:100vh;
+  margin:0 auto;
+  padding:22px clamp(16px,3vw,34px) 42px;
+  background:var(--w-bg);
+  color:var(--w-ink);
+  font-family:system-ui,-apple-system,sans-serif;
+}
+.waiter-simple .waiter-head {
+  background:var(--w-surface);
+  border:1px solid var(--w-line);
+  border-bottom:0;
+  border-radius:20px 20px 0 0;
+  padding:18px 23px 10px;
+  gap:14px;
+}
+.waiter-simple .waiter-head > a {
+  color:var(--w-brand);
+  font-size:.86rem;
+  font-weight:800;
+  letter-spacing:.11em;
+  text-decoration:none;
+}
+.waiter-simple .waiter-heading {
+  background:var(--w-surface);
+  border-left:1px solid var(--w-line);
+  border-right:1px solid var(--w-line);
+  border-bottom:1px solid #ede1d5;
+  margin:0;
+  padding:4px 23px 19px;
+  align-items:center;
+}
+.waiter-simple .waiter-heading h1 {
+  font:400 clamp(1.8rem,3vw,2.7rem)/1.1 Georgia,'Times New Roman',serif;
+  letter-spacing:-.03em;
+  color:#4a2a1d;
+  margin:5px 0;
+}
+.waiter-simple .waiter-switch {
+  color:var(--w-brand);
+  background:#f7ebe0;
+  border:1px solid #e8ceb9;
+  border-radius:999px;
+  padding:10px 14px;
+  font-size:.8rem;
+  font-weight:700;
+  text-decoration:none;
+}
+.waiter-simple .waiter-switch:hover {background:#f1dfd0;}
+.waiter-simple > .waiter-tabs {
+  background:var(--w-surface);
+  border:1px solid var(--w-line);
+  border-top:0;
+  border-radius:0 0 20px 20px;
+  margin:0 0 20px;
+  padding:0 19px 13px;
+  gap:7px;
+  box-shadow:0 8px 26px #6b432010;
+}
+.waiter-simple > .waiter-tabs button {
+  min-height:53px;
+  background:transparent;
+  color:#785d49;
+  border:1px solid transparent;
+  border-radius:13px;
+  font-size:.88rem;
+  box-shadow:none;
+  transition:background .15s,border-color .15s;
+}
+.waiter-simple > .waiter-tabs button:hover:not(.active) {background:#f4e9dc;}
+.waiter-simple > .waiter-tabs button.active {
+  background:var(--w-brand);
+  color:#fff;
+  border-color:var(--w-brand);
+  box-shadow:0 2px 6px #9a4f3424;
+}
+.waiter-simple > .waiter-tabs svg {width:20px;height:20px;flex-shrink:0;}
+.waiter-simple h2 {
+  margin:22px 0 13px;
+  font:600 1.18rem/1.3 Georgia,'Times New Roman',serif;
+  color:#58382a;
+  letter-spacing:0;
+}
+.waiter-simple .waiter-card,
+.waiter-simple .waiter-stats > div {
+  background:var(--w-white);
+  border:1px solid var(--w-line);
+  border-radius:16px;
+  box-shadow:0 4px 14px #6b432010;
+}
+.waiter-simple .waiter-card {padding:17px 19px;margin-bottom:12px;}
+.waiter-simple .waiter-card h3,
+.waiter-simple .waiter-booking h3 {
+  color:#503429;
+  font-size:1.04rem;
+  font-weight:700;
+  letter-spacing:0;
+}
+.waiter-simple .waiter-task {
+  border-left:4px solid var(--w-brand);
+  gap:13px;
+}
+.waiter-simple .waiter-task-drinks {
+  border-left-color:#d6a158;
+  background:#fffbf3;
+}
+.waiter-simple .task-icon {
+  width:49px;height:49px;
+  background:#f2e4d7;
+  color:var(--w-brand);
+  border-radius:13px;
+}
+.waiter-simple .waiter-task-drinks .task-icon {background:#fff0d6;color:#966017;}
+.waiter-simple .waiter-task small,
+.waiter-simple .waiter-dish small {color:#956b52;font-size:.7rem;font-weight:800;}
+.waiter-simple .waiter-task p,
+.waiter-simple .waiter-booking p,
+.waiter-simple .drink-task-lines p {color:var(--w-muted);font-size:.84rem;}
+.waiter-simple .drink-task-lines strong {color:#57392b;}
+.waiter-simple button {
+  border-radius:999px;
+  font-size:.87rem;
+  min-height:44px;
+  padding:10px 16px;
+  font-weight:700;
+  background:#f0e4d8;
+  color:#755440;
+  border:1px solid #e5d2c0;
+}
+.waiter-simple button:hover:not(:disabled) {background:#e8d6c6;}
+.waiter-simple button.active,
+.waiter-simple .waiter-card button:not(.waiter-secondary),
+.waiter-simple .task-actions button:not(.waiter-secondary) {
+  background:var(--w-brand);
+  border-color:var(--w-brand);
+  color:#fff;
+}
+.waiter-simple .waiter-card button:not(.waiter-secondary):hover:not(:disabled),
+.waiter-simple .task-actions button:not(.waiter-secondary):hover:not(:disabled) {background:#90482f;}
+.waiter-simple .waiter-card button.waiter-secondary,
+.waiter-simple .task-actions button.waiter-secondary {
+  color:#8d553a;
+  background:#f7eadf;
+  border:1px solid #e7d0bc;
+}
+.waiter-simple .waiter-task-drinks .task-actions button:not(.waiter-secondary) {
+  background:#a76b3d;
+  border-color:#a76b3d;
+}
+.waiter-simple .waiter-progress {gap:8px;margin-top:12px;}
+.waiter-simple .waiter-progress div {
+  background:#fbf2e8;
+  border:1px solid #eee0d2;
+  border-radius:11px;
+  padding:12px 10px;
+  color:#634632;
+}
+.waiter-simple .waiter-progress strong {display:block;font-size:.82rem;}
+.waiter-simple .waiter-progress small {color:var(--w-muted);margin-top:5px;}
+.waiter-simple .waiter-stats.compact {gap:10px;}
+.waiter-simple .waiter-stats.compact > div {padding:15px;}
+.waiter-simple .waiter-stats strong {
+  font:700 1.8rem Georgia,'Times New Roman',serif;
+  color:#67412d;
+}
+.waiter-simple .waiter-stats span {color:var(--w-muted);font-size:.78rem;}
+.waiter-simple .waiter-form label {color:#73553f;font-size:.86rem;font-weight:600;}
+.waiter-simple input {
+  background:#fffdf9;
+  color:var(--w-ink);
+  border:1px solid #ddc9b5;
+  border-radius:10px;
+  padding:11px 13px;
+}
+.waiter-simple input:focus-visible {outline:3px solid #b88969;outline-offset:1px;}
+.waiter-simple .waiter-search {margin-bottom:13px;}
+.waiter-simple .waiter-table-grid {gap:9px;}
+.waiter-simple .plan-table {
+  border:1px solid #e1d3c4;
+  border-radius:13px;
+  color:var(--w-ink);
+  box-shadow:none;
+}
+.waiter-simple .plan-table.free {background:#eff4e9;border-color:#ccdac1;color:#45663b;}
+.waiter-simple .plan-table.occupied {background:#fbebdf;border-color:#edcdbb;color:#8a482f;}
+.waiter-simple .plan-table.ending {background:#fff0d6;border-color:#efd6a4;color:#8a601d;}
+.waiter-simple .booking-note {background:#fff0dc;color:#825c38;}
+.waiter-simple .waiter-latest,.waiter-simple .waiter-success {
+  background:#edf3e6;color:#49683e;border:1px solid #d5e2c9;
+}
+.waiter-simple .waiter-error {color:#a44135;}
+.waiter-simple .reservation-badge {background:#b8513b;color:white;}
+.waiter-simple a:focus-visible,.waiter-simple button:focus-visible,
+.waiter-simple summary:focus-visible {outline:3px solid #799a5e;outline-offset:3px;}
+@media(max-width:700px){
+  .waiter-page.waiter-simple {padding:12px;}
+  .waiter-simple .waiter-head {padding:15px 15px 10px;}
+  .waiter-simple .waiter-heading {padding:5px 15px 17px;}
+  .waiter-simple > .waiter-tabs {padding:0 9px 10px;gap:3px;}
+  .waiter-simple > .waiter-tabs button {font-size:.7rem;min-height:56px;padding:8px 5px;}
+  .waiter-simple .waiter-card {padding:13px;}
+  .waiter-simple .task-icon {width:39px;height:39px;}
+  .waiter-simple .waiter-task {flex-wrap:wrap;}
+  .waiter-simple .task-actions {margin-left:auto;}
+  .waiter-simple .waiter-progress {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .waiter-simple .waiter-stats.compact {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
