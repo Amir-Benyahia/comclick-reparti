@@ -124,7 +124,6 @@ export default function Table() {
         <div className="service-seat-row">{topSeats.map(seatView)}</div>
         <div className="v4-service-bar">
           <div className="v4-flip">{quick}</div>
-          <span className="v4-service-msg"><span className="v4-flip">Le serveur vous sert</span><span>Le serveur vous sert</span></span>
           <div>{quick}</div>
         </div>
         <div className="service-seat-row">{bottomSeats.map(seatView)}</div>
