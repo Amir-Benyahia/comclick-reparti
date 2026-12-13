@@ -209,7 +209,6 @@ export default function Cuisine() {
               
               <div className="k4-ticket-metrics">
                 <span title="Depuis l’envoi">◷ <strong>{elapsed(Math.min(...table.items.map(i => i.sentAt || Number.MAX_SAFE_INTEGER)), now)}</strong></span>
-                <span title="Durée maximale estimée">≈ <strong>{Math.max(...table.items.map(i => PREP_MINUTES[i.dishId] ?? 8))} min</strong></span>
               </div>
             </div>
             {(() => {
