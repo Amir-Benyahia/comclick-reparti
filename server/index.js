@@ -327,7 +327,9 @@ io.on('connection', (socket) => {
   })
   socket.on(MSG.WALK_IN, (data, reply) => {
     if (!isWaiter()) return reply?.({error:'Accès réservé au personnel.'})
-    const res = resas.walkIn(data, Object.values(tables).filter(t=>t.open).map(t=>t.id))
+    // Une arrivée sans réservation ne peut recevoir qu'une table du serveur connecté.
+    const unavailable = Object.values(tables).filter(t=>t.open || waiterFor(t.id)!==socket.data.waiterId).map(t=>t.id)
+    const res = resas.walkIn(data, unavailable)
     if (res.error) return reply?.(res)
     res.resa.receptionWaiter = socket.data.waiterId
     seatReservation(res.resa.id, reply)
