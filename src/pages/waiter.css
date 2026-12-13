@@ -278,3 +278,19 @@
   background:#c64836;
   box-shadow:0 0 0 3px #c6483620;
 }
+
+/* Le composant partagé dessine déjà le point, aucun pseudo-élément supplémentaire. */
+.waiter-simple .waiter-head .badge.connection-dot {
+  width:11px;height:11px;min-width:11px;min-height:11px;
+  padding:0;border:0;border-radius:50%;font-size:0;
+  box-shadow:0 0 0 2px #ffffff90;
+}
+.waiter-simple .waiter-head .badge.connection-dot.ok {background:#648950;}
+.waiter-simple .waiter-head .badge.connection-dot.ko {
+  background:#c64738;
+  border:0;
+  border-radius:50%;
+  padding:0;
+  box-shadow:0 0 0 3px #c647382e;
+}
+.waiter-simple .waiter-head .badge.connection-dot::before {display:none;}
