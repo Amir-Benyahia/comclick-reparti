@@ -234,7 +234,7 @@ export default function Cuisine() {
                 return (
                   <div className={`kitchen-station-item k4-dish ${item.status === "preparation" ? "k4-working" : ""}`} key={group.key}>
                     <img className="k4-photo" src={dishPhoto(item.dishId)} alt="" loading="lazy" onError={e => { e.currentTarget.style.visibility = "hidden" }} />
-                    {count > 1 && <div className="kitchen-station-place k4-quantity">×{count}</div>}
+                    <div className="kitchen-station-place k4-quantity">×{count}</div>
                     <div className="kitchen-station-info">
                       <div className="k4-dish-title">
                         <strong>{dish?.name ?? 'Plat inconnu'}</strong>
