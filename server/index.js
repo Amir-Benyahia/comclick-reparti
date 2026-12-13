@@ -102,7 +102,8 @@ function sendTable(tableId) {
   for (const t of groupOf(tables[tableId])) {
     io.to('table:' + t.id).emit(MSG.TABLE_STATE, publicTable(t))
   }
-  io.to('staff').emit(MSG.ALL_STATE, Object.values(tables))
+  io.to('cuisine').to('reception').emit(MSG.ALL_STATE, Object.values(tables))
+  for (const id of [1, 2]) io.to('serveur:' + id).emit(MSG.ALL_STATE, Object.values(tables).filter(t => waiterFor(t.id) === id))
 }
 
 function waiterReservations() {
@@ -110,11 +111,20 @@ function waiterReservations() {
 }
 
 function contacts() { return listContacts(resas.accounts, resas.reservations) }
+function reservationsForWaiter(id) {
+  return waiterReservations().filter(r => r.tableIds.some(tableId => waiterFor(tableId) === id))
+}
+function contactsForWaiter(id) {
+  return contacts().filter(c => c.history?.some(h => resas.reservations.some(r =>
+    r.id === h.id && r.tableIds.some(t => waiterFor(t) === id))))
+}
 function sendReservations() {
   try { saveReservations() } catch(e) { console.error("Échec de sauvegarde des réservations:",e.message) }
   syncContacts(resas.accounts, resas.reservations)
-  io.to('serveur').emit(MSG.WAITER_CONTACTS, contacts())
-  io.to('serveur').emit(MSG.WAITER_RESERVATIONS, waiterReservations())
+  for (const id of [1, 2]) {
+    io.to('serveur:' + id).emit(MSG.WAITER_RESERVATIONS, reservationsForWaiter(id))
+    io.to('serveur:' + id).emit(MSG.WAITER_CONTACTS, contactsForWaiter(id))
+  }
   io.to('reception').emit(MSG.RESA_LIST, {
     reservations: resas.reservations,
     waitlist: resas.waitlist,
@@ -168,9 +178,11 @@ io.on('connection', (socket) => {
     } else if (['serveur','cuisine','reception'].includes(role)) {
       socket.join('staff')
       socket.join(role)
-      socket.emit(MSG.ALL_STATE, Object.values(tables))
+      socket.emit(MSG.ALL_STATE, role === 'serveur'
+        ? Object.values(tables).filter(t => waiterFor(t.id) === socket.data.waiterId)
+        : Object.values(tables))
       if (role === 'reception') sendReservations()
-      if (role === 'serveur') { socket.join('serveur:' + socket.data.waiterId); socket.emit(MSG.WAITER_RESERVATIONS, waiterReservations()); socket.emit(MSG.WAITER_CONTACTS, contacts()) }
+      if (role === 'serveur') { socket.join('serveur:' + socket.data.waiterId); socket.emit(MSG.WAITER_RESERVATIONS, reservationsForWaiter(socket.data.waiterId)); socket.emit(MSG.WAITER_CONTACTS, contactsForWaiter(socket.data.waiterId)) }
     }
     console.log(`[join] ${role}${tableId ? ' table ' + tableId : ''}`)
   })
@@ -246,7 +258,7 @@ io.on('connection', (socket) => {
   socket.on(MSG.RESA_ASSIGN, ({ id, tableIds }, reply) => {
     if (!socket.rooms.has('reception') && !socket.rooms.has('serveur')) return reply?.({error:'Accès réservé au personnel.'})
     const r=resas.find(id);
-    if(socket.rooms.has('serveur') && r?.status!=='confirmee')return reply?.({error:'Réservation non modifiable.'})
+    if (socket.rooms.has('serveur')) return reply?.({error:'Déplacement désactivé pour les serveurs.'})
     if(r?.date===dateKey(new Date()) && tableIds?.some(t=>tables[t]?.open))return reply?.({error:'Une table est actuellement occupée.'})
     const res=resas.assign(id,tableIds??[]);reply?.({error:res.error});if(res.resa){sendReservations();sendDevice(res.resa.deviceId)}
   })
@@ -295,7 +307,8 @@ io.on('connection', (socket) => {
   socket.on(MSG.RESA_CLAIM, ({id}, reply) => {
     const r=resas.find(id)
     if (!isWaiter() || !r || r.status !== 'confirmee' || r.date !== dateKey(new Date())) return reply?.({error:'Accueil indisponible.'})
-    if (r.receptionWaiter && r.receptionWaiter !== socket.data.waiterId) return reply?.({error:'L’autre serveur prend déjà en charge cet accueil.'})
+    if (!r.tableIds.some(owns)) return reply?.({error:'Réservation hors de votre secteur.'})
+    if (r.receptionWaiter && r.receptionWaiter !== socket.data.waiterId) return reply?.({error:'Accueil indisponible.'})
     r.receptionWaiter = socket.data.waiterId
     r.arrivedAt ||= Date.now()
     sendReservations(); reply?.({ok:true})
@@ -309,7 +322,7 @@ io.on('connection', (socket) => {
   socket.on(MSG.RESA_SEAT, ({id}, reply) => {
     if (!isWaiter() && !socket.rooms.has('reception')) return reply?.({error:'Accès réservé au personnel.'})
     const r=resas.find(id)
-    if (isWaiter() && r?.receptionWaiter !== socket.data.waiterId) return reply?.({error:'Prenez d’abord en charge cet accueil.'})
+    if (isWaiter() && (!r?.tableIds.some(owns) || r.receptionWaiter !== socket.data.waiterId)) return reply?.({error:'Accueil indisponible dans votre secteur.'})
     seatReservation(id, reply)
   })
   socket.on(MSG.WALK_IN, (data, reply) => {
