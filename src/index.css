@@ -1036,3 +1036,18 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
 .phone-top .phone-meta {display:flex;align-items:center;gap:12px;}
 .phone-top .phone-meta .connection-dot {position:static; flex-shrink:0;}
 .phone-top .phone-location {color:var(--ph-olive);font-size:.77rem;font-weight:600;white-space:nowrap;}
+
+/* Carte photographique responsive du restaurant. */
+.app .menu-photo-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:13px;margin:12px 0 24px;}
+.app .menu-photo-card {overflow:hidden;border:1px solid #e6d5c6;border-radius:16px;background:#fffcf8;box-shadow:0 4px 16px #67462b10;}
+.app .menu-photo-card img {width:100%;height:145px;object-fit:cover;display:block;background:#f3e8da;}
+.app .menu-photo-card div {display:flex;flex-direction:column;justify-content:space-between;gap:7px;min-height:84px;padding:12px;}
+.app .menu-photo-card strong {font-size:.92rem;line-height:1.3;color:#4a3022;}
+.app .menu-photo-card span {color:#a75d41;font-weight:800;}
+.app .chef-menu {border-radius:20px;}
+.app .card > .field {display:block;margin:16px 0;}
+.app .card .field input {width:100%;border-radius:12px;}
+.waiter-simple .waiter-heading {display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;}
+.waiter-simple .waiter-heading p {margin:0;color:#866c58;font-weight:600;}
+.waiter-simple .waiter-brand {font-family:Georgia,serif;color:#a35b3e;font-weight:700;font-size:1.15rem;}
+@media(max-width:600px){.app .menu-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}.app .menu-photo-card img{height:120px;}.app .menu-photo-card div{padding:10px;}}
