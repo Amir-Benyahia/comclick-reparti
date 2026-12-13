@@ -1,8 +1,13 @@
-// Petit voyant en haut à droite : le serveur répond ou pas.
+// Voyant de connexion commun à tous les dispositifs.
+// Uniquement un point visible ; statut explicite conservé pour l'accessibilité.
 export default function ConnectionBadge({ connected }) {
+  const label = connected ? 'Connecté' : 'Déconnecté'
   return (
-    <div className={'badge ' + (connected ? 'ok' : 'ko')}>
-      {connected ? 'Connecté' : 'Connexion perdue, reconnexion…'}
-    </div>
+    <span
+      className={'badge connection-dot ' + (connected ? 'ok' : 'ko')}
+      role="status"
+      aria-label={label}
+      title={label}
+    />
   )
 }

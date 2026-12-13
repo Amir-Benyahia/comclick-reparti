@@ -38,7 +38,7 @@ export default function Table() {
       <div className="tabletop waiting">
         <ConnectionBadge connected={connected} />
         <h1>COMCLICK</h1>
-        <p className="muted">Table {tableId} · en attente de la réception</p>
+        <p className="muted">Table {tableId} · Fermée</p>
       </div>
     )
   }
@@ -158,10 +158,13 @@ export default function Table() {
   // se lie directement à la zone qui est devant le client.
   const zone = (seat, flipped) => (
     <SeatZone
+      tableId={tableId}
+      connected={connected}
       seat={seat}
       client={table.clients.find((c) => c.seat === seat)}
       items={table.items.filter((i) => i.seat === seat && !i.sharedWith)}
       shared={table.items.filter((i) => i.sharedWith?.includes(seat))}
+      drinkOrders={table.drinkOrders}
       flipped={flipped}
       roundOpen={roundOpen}
       canValidate={canValidate(table, seat)}
@@ -182,7 +185,6 @@ export default function Table() {
             connected={connected}
             drinksSent={drinksSent}
             assistance={!!table.assistance}
-            onDrinks={() => setDrinksSide('left')}
             onCall={() => socket.emit(MSG.ASSIST_REQUEST, { tableId })}
           />
           <div className="muted v4-table-name">
@@ -214,30 +216,30 @@ export default function Table() {
           ) : orderWaiting ? (
             <div className="table-order-medallion two-way" role="status" aria-live="polite">
               {/* Le texte est écrit deux fois : une moitié tournée pour les places d'en face. */}
-              <MedallionHalf flipped><strong>Votre commande<br />est en cuisine</strong></MedallionHalf>
+              <MedallionHalf flipped><strong>En cuisine</strong></MedallionHalf>
               <span className="table-medallion-icon" aria-hidden="true">♨</span>
-              <MedallionHalf><strong>Votre commande<br />est en cuisine</strong></MedallionHalf>
+              <MedallionHalf><strong>En cuisine</strong></MedallionHalf>
             </div>
           ) : orderReady ? (
             <div className="table-order-medallion table-order-medallion-ready two-way" role="status" aria-live="polite">
               <MedallionHalf flipped>
-                <strong>Commande prête !</strong>
-                <span className="table-medallion-caption">Le serveur va vous servir.</span>
+                <strong>Prête !</strong>
+                <span className="table-medallion-caption">Service imminent</span>
               </MedallionHalf>
               <span className="table-medallion-icon" aria-hidden="true">✦</span>
               <MedallionHalf>
-                <strong>Commande prête !</strong>
-                <span className="table-medallion-caption">Le serveur va vous servir.</span>
+                <strong>Prête !</strong>
+                <span className="table-medallion-caption">Service imminent</span>
               </MedallionHalf>
             </div>
           ) : justSent ? (
-            <div className="sent-msg">Commande envoyée en cuisine</div>
+            <div className="sent-msg">Commande envoyée</div>
           ) : paid > 0 ? (
             <p className={paid === clients ? 'sent-msg' : 'muted'}>
               {paid === clients ? 'Addition réglée, merci !' : `Addition : ${paid} / ${clients} ont payé`}
             </p>
           ) : (
-            <p className="muted">Bienvenue · Scannez le QR de votre place</p>
+            <p className="muted">Scannez votre QR</p>
           )}
         </div>
         <div className="center-logo">
@@ -251,7 +253,6 @@ export default function Table() {
             connected={connected}
             drinksSent={drinksSent}
             assistance={!!table.assistance}
-            onDrinks={() => setDrinksSide('right')}
             onCall={() => socket.emit(MSG.ASSIST_REQUEST, { tableId })}
           />
         </div>
@@ -261,19 +262,6 @@ export default function Table() {
         <div className={`row${bottomSeats.length === 1 ? ' single-seat' : ''}`}>
           {bottomSeats.map((seat) => <div className="table-seat-slot" key={seat}>{zone(seat, false)}</div>)}
         </div>
-      )}
-
-      {drinksSide && (
-        <DrinksModal
-          tableId={tableId}
-          side={drinksSide}
-          seatCount={seatCount}
-          clients={table.clients}
-          drinkOrders={table.drinkOrders}
-          connected={connected}
-          onClose={() => setDrinksSide(null)}
-          onSent={handleDrinksSent}
-        />
       )}
 
       {recap && <Recap items={recap} topSeats={topSeats} bottomSeats={bottomSeats} />}
@@ -386,7 +374,7 @@ function SharePlates({ items, onJoin, flipped }) {
               <img src={dishPhoto(item.dishId)} alt="" draggable={false} />
               <span className="v4-share-count">{n} <PeopleIcon /></span>
             </button>
-            <span className="v4-share-hint" aria-hidden="true">Glissez chez vous</span>
+            <span className="v4-share-hint" aria-hidden="true">Glisser</span>
           </div>
         )
       })}
@@ -478,22 +466,22 @@ function MealMode({ tableId, topSeats, bottomSeats, seatClients = [], items, ass
     && sent.some((it) => categoryOf(it) === 'Desserts')
 
   let title = 'Bon appétit'
-  let caption = 'Appelez le serveur si besoin.'
+  let caption = ''
   let tone = 'calm'
   if (requestedClear) {
     title = 'Serveur prévenu'
-    caption = 'Il vient débarrasser votre table.'
+    caption = 'Débarrassage demandé'
     tone = 'calm'
   } else if (canFinish) {
     title = 'Bon appétit'
-    caption = 'Quand vous avez terminé, demandez à débarrasser.'
+    caption = ''
   } else if (finished && clients > 0 && paid === clients) {
     title = 'Addition réglée'
-    caption = 'Merci et à bientôt chez COMCLICK.'
+    caption = 'Merci !'
     tone = 'done'
   } else if (finished) {
     title = 'Merci pour votre visite'
-    caption = paid > 0 ? `L'addition est sur vos téléphones · ${paid} / ${clients} réglé` : "L'addition est sur vos téléphones."
+    caption = paid > 0 ? `L'addition est sur vos téléphones · ${paid} / ${clients} réglé` : "Addition sur téléphone"
     tone = 'done'
   } else if (readyWaves.length > 0) {
     title = waveTitle(readyWaves)
@@ -746,21 +734,23 @@ function DrinkStrip({ tableId, seat, connected, onClose, onSent }) {
 }
 
 /**
- * Raccourcis symétriques boissons et appel serveur affichés à gauche et à droite de la table.
+ * Raccourcis symétriques affichés à gauche et à droite de la table (appel serveur, et boissons en vue service).
  */
 function TableQuickActions({ connected, drinksSent, assistance, onDrinks, onCall }) {
   return (
     <div className="table-center-actions">
-      <button
-        type="button"
-        className={'table-icon-btn drinks' + (drinksSent ? ' sent' : '')}
-        disabled={!connected}
-        onClick={onDrinks}
-        aria-label="Boissons"
-        title={drinksSent ? 'Boissons envoyées ✓' : 'Boissons'}
-      >
-        <DrinkIcon />
-      </button>
+      {onDrinks && (
+        <button
+          type="button"
+          className={'table-icon-btn drinks' + (drinksSent ? ' sent' : '')}
+          disabled={!connected}
+          onClick={onDrinks}
+          aria-label="Boissons"
+          title={drinksSent ? 'Boissons envoyées ✓' : 'Boissons'}
+        >
+          <DrinkIcon />
+        </button>
+      )}
       <button
         type="button"
         className={'table-icon-btn bell' + (assistance ? ' called' : '')}

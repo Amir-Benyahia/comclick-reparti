@@ -15,6 +15,12 @@ export const MENU = [
   { id: 'tartare', category: 'Entrées', name: 'Tartare de saumon', price: 16,
     ingredients: ['Avocat', 'Citron vert', 'Sésame', 'Oignon rouge'],
     contient: { poisson: null, sésame: ['Sésame'] } },
+  { id: 'carpaccio', category: 'Entrées', name: 'Carpaccio de bœuf', price: 17,
+    ingredients: ['Parmesan', 'Roquette', "Huile d'olive", 'Pignons de pin'],
+    contient: { viande: null, lactose: ['Parmesan'], 'fruits à coque': ['Pignons de pin'] } },
+  { id: 'chevre', category: 'Entrées', name: 'Salade de chèvre chaud', price: 13,
+    ingredients: ['Pain grillé', 'Miel', 'Noix', 'Salade'],
+    contient: { lactose: null, gluten: ['Pain grillé'], 'fruits à coque': ['Noix'] } },
 
   { id: 'boeuf', category: 'Plats', name: 'Filet de bœuf, sauce au poivre', price: 34,
     cuissons: ['Bleu', 'Saignant', 'À point', 'Bien cuit'],
@@ -27,6 +33,12 @@ export const MENU = [
   { id: 'risotto', category: 'Plats', name: 'Risotto aux cèpes', price: 24,
     ingredients: ['Parmesan', 'Crème', 'Persil'],
     contient: { lactose: ['Parmesan', 'Crème'] } },
+  { id: 'poulet', category: 'Plats', name: 'Suprême de poulet rôti', price: 25,
+    ingredients: ['Jus de volaille', 'Pommes grenailles', 'Haricots verts'],
+    contient: { viande: null } },
+  { id: 'pates', category: 'Plats', name: 'Pâtes fraîches à la truffe', price: 26,
+    ingredients: ['Parmesan', 'Crème', 'Champignons'],
+    contient: { gluten: null, œuf: null, lactose: ['Parmesan', 'Crème'] } },
 
   { id: 'fondant', category: 'Desserts', name: 'Fondant au chocolat', price: 10,
     ingredients: ['Glace vanille', 'Noisettes', 'Chantilly'],
@@ -37,6 +49,12 @@ export const MENU = [
   { id: 'pavlova', category: 'Desserts', name: 'Pavlova aux fruits rouges', price: 11,
     ingredients: ['Chantilly', 'Coulis de framboise', 'Menthe'],
     contient: { œuf: null, lactose: ['Chantilly'] } },
+  { id: 'tiramisu', category: 'Desserts', name: 'Tiramisu au café', price: 10,
+    ingredients: ['Cacao', 'Mascarpone', 'Biscuits'],
+    contient: { lactose: null, gluten: null, œuf: null } },
+  { id: 'cremebrulee', category: 'Desserts', name: 'Crème brûlée à la vanille', price: 9,
+    ingredients: ['Sucre caramélisé', 'Vanille'],
+    contient: { lactose: null, œuf: null } },
 ]
 
 export function findDish(id) {
@@ -45,7 +63,7 @@ export function findDish(id) {
 
 // La photo d'un plat (photos libres de Wikimedia Commons, voir public/dish-photos/CREDITS.md).
 export function dishPhoto(id) {
-  return '/dish-photos/' + id + '.jpg'
+  return '/dish-photos/' + id + (['carpaccio', 'chevre', 'poulet', 'pates', 'tiramisu', 'cremebrulee'].includes(id) ? '.svg' : '.jpg')
 }
 
 export const DRINK_CATEGORIES = ['Boissons froides', 'Boissons chaudes', 'Alcools']

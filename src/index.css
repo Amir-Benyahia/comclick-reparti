@@ -1015,3 +1015,24 @@ button.link { background: none; color: var(--gold); padding: 0; margin-bottom: 1
 .kitchen-priority-times { color:#80644f; font-size:.78rem!important; }
 .meal-finished-wait { display:block; font-size:.78rem; text-align:center; color:#4b6a48; }
 @media (max-width:640px) { .kitchen-priority-heading { align-items:flex-start; flex-direction:column; }.kitchen-priority-meta { justify-content:flex-start; } }
+
+/* Voyant réseau commun — sans texte ni fond. */
+.badge.connection-dot {
+  display:inline-block;
+  vertical-align:middle;
+  width:11px;
+  height:11px;
+  min-width:11px;
+  min-height:11px;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  font-size:0;
+  line-height:0;
+  box-shadow:0 0 0 2px #ffffff90;
+}
+.badge.connection-dot.ok { background:#648950; }
+.badge.connection-dot.ko { background:#c64738; box-shadow:0 0 0 3px #c647382e; }
+.phone-top .phone-meta {display:flex;align-items:center;gap:12px;}
+.phone-top .phone-meta .connection-dot {position:static; flex-shrink:0;}
+.phone-top .phone-location {color:var(--ph-olive);font-size:.77rem;font-weight:600;white-space:nowrap;}
