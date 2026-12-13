@@ -99,3 +99,22 @@
 
 /* Voyant placé dans l'en-tête Cuisine, sans second indicateur. */
 .kitchen-v4 .k4-brandline .badge.connection-dot {position:static; margin-left:auto;}
+
+/* Chaque poste est fixe et les assiettes partagées sont identifiées. */
+.kitchen-v4 .k4-station-label {
+  color:#a3573a;
+  font-size:.8rem;
+  font-weight:800;
+  letter-spacing:.09em;
+}
+.kitchen-v4 .k4-shared {
+  display:inline-flex;
+  align-items:center;
+  border:1px solid #e8cfb4;
+  border-radius:999px;
+  background:#faead8;
+  color:#875332;
+  padding:4px 9px;
+  font-size:.73rem;
+  font-weight:750;
+}
