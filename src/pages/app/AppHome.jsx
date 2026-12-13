@@ -2,6 +2,7 @@
 // Le serveur lui envoie son compte, ses réservations et sa liste d'attente dès qu'ils changent.
 import { useState } from 'react'
 import { getDeviceId, useJoin, useMessage } from '../../socket.js'
+import { MSG } from '../../../shared/messages.js'
 import ConnectionBadge from '../../components/ConnectionBadge.jsx'
 import Booking from './Booking.jsx'
 import WeeklyMenus from './WeeklyMenus.jsx'
