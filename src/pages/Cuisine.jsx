@@ -161,11 +161,10 @@ export default function Cuisine() {
 
   return (
     <main className="page kitchen-station-page kitchen-v4">
-      <ConnectionBadge connected={connected} />
       <header className="k4-header">
         <div className="k4-brandline">
           <Link to="/cuisine" className="k4-brand">COMCLICK <span>／ CUISINE</span></Link>
-          <span className="k4-live"><span aria-hidden="true" className={connected ? 'k4-dot online' : 'k4-dot'} />{connected ? 'En direct' : 'Déconnecté'}</span>
+          <ConnectionBadge connected={connected} />
         </div>
         <div className="k4-heading">
           <div>
