@@ -62,7 +62,6 @@ export default function SeatZone({
     return (
       <div className={cls + ' on v4-drinks-view'} data-seat={seat}>
         <div className="v4-drinks-head">
-          <span className="v4-seat-name">Place {seat}</span>
           <nav className="v4-drinks-tabs" aria-label={`Catégories de boissons, place ${seat}`}>
             {DRINK_CATEGORIES.map((c) => {
               const n = DRINKS.filter((d) => d.category === c).reduce((sum, d) => sum + (drinkCart[d.id] ?? 0), 0)
@@ -146,14 +145,8 @@ export default function SeatZone({
   if (!client?.clientId) {
     return (
       <div className={cls + ' empty'} data-seat={seat}>
-        <div className="v4-qr">
-          <QRCodeSVG value={qrUrl} size={112} bgColor="#fffdf8" fgColor="#4a3022" />
-        </div>
-        <div className="v4-qr-text">
-          <span className="v4-seat-name">Place {seat}</span>
-          <strong><PhoneIcon /> Scannez pour ouvrir la carte</strong>
-          <span>Choisissez sur votre téléphone, vos plats arrivent ici.</span>
-          {drinksBtn}
+        <div className="v4-qr" aria-label={'QR code de la place ' + seat}>
+          <QRCodeSVG value={qrUrl} size={132} bgColor="#fffdf8" fgColor="#4a3022" />
         </div>
       </div>
     )
@@ -169,14 +162,12 @@ export default function SeatZone({
   return (
     <div className={cls + ' on' + (client.validated ? ' validated' : '')} data-seat={seat}>
       <div className="v4-head">
-        <span className="v4-seat-name">Place {seat}</span>
         {drinksBtn}
       </div>
 
       {nothingYet ? (
-        <div className="v4-hint">
+        <div className="v4-hint" aria-label="Choisissez vos plats sur votre téléphone">
           <PhoneIcon big />
-          <p>Parcourez la carte sur votre téléphone.<br />Vos plats présélectionnés apparaîtront ici.</p>
         </div>
       ) : (
         <div className="v4-courses">
