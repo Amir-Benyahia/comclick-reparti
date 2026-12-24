@@ -1,19 +1,17 @@
 import { useState } from 'react'
 import { DRINK_CATEGORIES, DRINKS } from '../../shared/menu.js'
 import { socket } from '../socket.js'
+import { tableLayout } from '../../shared/tableLayout.js'
 import { MSG } from '../../shared/messages.js'
 
 const fmt = (p) => `${Number(p).toFixed(2).replace(/\.00$/, '').replace('.', ',')} €`
 
 function seatsLayout(seatCount, side) {
   const count = Math.max(1, Math.min(4, seatCount || 4))
-  if (count === 4 && side === 'left') return { count, top: [1], bottom: [3] }
-  if (count === 4 && side === 'right') return { count, top: [2], bottom: [4] }
-  if (count === 3 && side === 'left') return { count, top: [1], bottom: [2] }
-  if (count === 3 && side === 'right') return { count, top: [1], bottom: [3] }
-  const top = count < 4 ? [1] : [1, 2]
-  const bottom = count === 1 ? [] : count === 2 ? [2] : count === 3 ? [2, 3] : [3, 4]
-  return { count, top, bottom }
+  const {top,bottom}=tableLayout(count)
+  if(side==='left')return {count,top:[top[0]],bottom:[bottom[0]]}
+  if(side==='right')return {count,top:[top[1]],bottom:[bottom[1]]}
+  return {count,top,bottom}
 }
 
 export default function DrinksModal({
@@ -71,7 +69,8 @@ export default function DrinksModal({
     })
   }
 
-  function seatButton(seat) {
+  function seatButton(seat,index) {
+    if(!seat)return <span key={`empty-${index}`} className="mini-seat-empty" aria-hidden="true"/>
     const client = clients.find((c) => c.seat === seat)
     const seatDrinks = drinkOrders.reduce(
       (sum, o) => sum + o.items

@@ -156,7 +156,7 @@ export default function SeatZone({
   const drafts = items.filter((i) => i.status === 'choisi')
   const sharedDrafts = shared.filter((i) => i.status === 'choisi')
   const total = Math.round((drafts.reduce((sum, i) => sum + findDish(i.dishId).price, 0)
-    + sharedDrafts.reduce((sum, i) => sum + findDish(i.dishId).price / i.sharedWith.length, 0)) * 100) / 100
+    + sharedDrafts.reduce((sum, i) => sum + findDish(i.dishId).price / 2, 0)) * 100) / 100
   const nothingYet = picks.length === 0 && items.length === 0 && shared.length === 0
 
   return (
@@ -189,8 +189,8 @@ export default function SeatZone({
         <span className="v4-total">{drafts.length + sharedDrafts.length > 0 ? `${String(total).replace('.', ',')} €` : ''}</span>
         {shared.map((it) => (
           <span key={it.id} className="v4-shared-chip">
-            <img src={dishPhoto(it.dishId)} alt="" />
-            <span>÷{it.sharedWith.length}</span>
+            <img className="half-dish" src={dishPhoto(it.dishId)} alt="" />
+            <span>½{it.sharedWith.length===1?' · attente':''}</span>
             {it.status === 'choisi' && !isPending(it) && (
               <button aria-label={'Ne plus partager ' + findDish(it.dishId).name} onClick={() => actions.leaveShare(seat, it.id)}>✕</button>
             )}

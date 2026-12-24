@@ -294,3 +294,85 @@
   box-shadow:0 0 0 3px #c647382e;
 }
 .waiter-simple .waiter-head .badge.connection-dot::before {display:none;}
+
+/* Post-présentation : rail latéral, contenu prioritaire. */
+.waiter-page.waiter-sidebar-layout{display:grid;grid-template-columns:64px minmax(0,1fr);gap:20px;max-width:none;padding:16px 24px 24px 12px;align-items:start}
+.waiter-sidebar{position:sticky;top:16px;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 6px;background:var(--w-surface);border:1px solid var(--w-line);border-radius:18px;min-height:calc(100vh - 32px)}
+.waiter-sidebar-brand{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--w-brand);color:white;font-family:Georgia,serif;font-size:26px;margin-bottom:12px}
+.waiter-sidebar button{position:relative;width:48px;height:48px;display:grid;place-items:center;padding:0!important;background:transparent;color:var(--w-muted);border:0}
+.waiter-sidebar button.active{background:var(--w-brand);color:white}
+.waiter-sidebar .reservation-badge{top:0;right:0;min-width:18px;text-align:center;padding:2px 4px;margin:0}
+.waiter-main{min-width:0;width:100%;max-width:1280px;margin:0 auto}
+.waiter-sidebar-layout .waiter-head{padding:10px 0;background:transparent;border:0;border-bottom:1px solid var(--w-line);border-radius:0;min-height:48px}
+.waiter-sidebar-layout .waiter-brand{font-size:1.05rem;font-weight:700;letter-spacing:0;text-transform:none}
+.waiter-profile{display:flex;align-items:center;gap:12px;font-size:.8rem;color:var(--w-muted)}
+.waiter-sidebar-layout .waiter-success{display:block}
+.waiter-assignment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
+.waiter-assignment{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;padding:12px}
+.waiter-assignment small{display:block;color:var(--w-muted)}
+.waiter-main select,.admin-page select{min-height:40px;border:1px solid #d5c6b6;border-radius:8px;padding:8px;background:#fff;color:#4a3022}
+.waiter-reassign{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.waiter-reassign p{flex-basis:100%}
+@media(max-width:600px){.waiter-page.waiter-sidebar-layout{grid-template-columns:52px minmax(0,1fr);gap:8px;padding:8px}.waiter-sidebar{top:8px;padding:6px 2px;min-height:calc(100vh - 16px)}.waiter-sidebar button{width:44px;height:44px}.waiter-profile{gap:4px;flex-wrap:wrap}.waiter-sidebar-layout .waiter-head{gap:4px}.waiter-sidebar-layout .waiter-task{flex-wrap:wrap}.waiter-sidebar-layout .waiter-stats.compact{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.waiter-sidebar-layout .waiter-sidebar{padding-top:16px}
+.waiter-sidebar-layout .waiter-assignment{margin:0;padding:12px}
+
+/* V2 — densité adaptée à une tablette, sans réduire la cible tactile. */
+.waiter-page.waiter-simple.waiter-sidebar-layout{grid-template-columns:52px minmax(0,1fr);gap:12px;padding:10px 14px 14px 8px;font-size:13px}
+.waiter-sidebar-layout .waiter-sidebar{top:10px;gap:4px;padding:6px 3px;border-radius:12px;min-height:calc(100dvh - 20px)}
+.waiter-sidebar-layout .waiter-sidebar button{width:44px;height:44px;min-height:44px;border-radius:10px}
+.waiter-sidebar-layout .waiter-sidebar button svg{width:18px;height:18px}
+.waiter-sidebar-layout .waiter-sidebar .reservation-badge{font-size:10px;min-width:16px;line-height:14px;padding:0 3px;top:2px;right:2px}
+.waiter-sidebar-layout .waiter-head{padding:5px 0 8px;min-height:38px;gap:6px}
+.waiter-sidebar-layout .waiter-head .waiter-brand{font:700 18px/1.2 system-ui,sans-serif}
+.waiter-sidebar-layout .waiter-profile{font-size:12px;gap:7px}
+.waiter-sidebar-layout .waiter-head .badge.connection-dot{width:9px;height:9px}
+.waiter-sidebar-layout .waiter-main h2{font:650 15px/1.25 system-ui,sans-serif;margin:12px 0 8px;display:flex;align-items:center;gap:7px}
+.waiter-sidebar-layout .waiter-card{padding:9px 11px;margin-bottom:7px;border-radius:11px;box-shadow:0 2px 6px #6b432008}
+.waiter-sidebar-layout .waiter-card h3{font-size:14px;line-height:1.25;margin:1px 0}
+.waiter-sidebar-layout .waiter-card p{font-size:12px;margin:3px 0;line-height:1.35}
+.waiter-sidebar-layout .waiter-task small{font-size:10px;letter-spacing:.025em;line-height:1.2}
+.waiter-sidebar-layout .waiter-task{gap:9px;border-left-width:3px;min-width:0;align-items:center}
+.waiter-sidebar-layout .task-info{gap:9px;min-width:0;flex:1}
+.waiter-sidebar-layout .task-info>div{min-width:0;overflow-wrap:anywhere}
+.waiter-sidebar-layout .task-icon{width:32px;height:32px;border-radius:9px}
+.waiter-sidebar-layout .task-icon svg{width:18px;height:18px}
+.waiter-sidebar-layout .task-actions{gap:5px;flex-shrink:0;margin:0}
+.waiter-sidebar-layout .waiter-main button{min-height:44px;padding:6px 11px;font-size:12px;border-radius:9px}
+.waiter-sidebar-layout .waiter-main .waiter-tabs button{min-height:44px}
+.waiter-sidebar-layout .waiter-main input,.waiter-sidebar-layout .waiter-main select{font-size:13px;min-height:44px}
+.waiter-count{display:inline-grid;place-items:center;min-width:22px;border-radius:7px;background:#eaddcf;color:#74513c;padding:2px 5px;font:650 11px/1.3 system-ui,sans-serif}
+.waiter-notification-grid,.waiter-active-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start}
+.waiter-sidebar-layout .waiter-notification-grid>.waiter-card,.waiter-sidebar-layout .waiter-active-grid>.waiter-card{margin:0}
+.waiter-sidebar-layout .waiter-notification-history{margin-top:10px;max-width:100%;padding:7px 11px}
+.waiter-sidebar-layout .waiter-notification-history summary{font-size:12px;min-height:28px;display:list-item;padding:6px 0}
+.waiter-sidebar-layout .waiter-empty{font-size:13px;color:var(--w-muted);margin:0 0 10px;padding:10px 12px;border:1px dashed var(--w-line);border-radius:9px;background:var(--w-surface)}
+.waiter-sidebar-layout .waiter-occupied{background:#e8eddf;color:#45623e;border-radius:6px;font-size:11px;font-weight:650;padding:4px 7px}
+.waiter-sidebar-layout .waiter-live-table header{gap:5px}
+.waiter-sidebar-layout .waiter-progress{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:8px 0}
+.waiter-sidebar-layout .waiter-progress div{min-width:0;padding:6px 4px;background:#f8f2e9;border-color:#ede4d9;border-radius:7px;line-height:1.2}
+.waiter-sidebar-layout .waiter-progress strong,.waiter-sidebar-layout .waiter-progress small{font-size:11px;overflow-wrap:anywhere}
+.waiter-sidebar-layout .waiter-progress small{margin-top:3px}
+.waiter-sidebar-layout .waiter-progress .served,.waiter-sidebar-layout .waiter-progress .ready{background:#eaf1e4;border-color:#dbe7d4}
+.waiter-sidebar-layout .waiter-progress .served small,.waiter-sidebar-layout .waiter-progress .ready small{color:#486641;font-weight:700}
+.waiter-sidebar-layout .waiter-progress .cooking{background:#fff1d7;border-color:#f1dfbd}
+.waiter-sidebar-layout .waiter-progress .cooking small{color:#8e601f}
+.waiter-sidebar-layout .waiter-live-table footer,.waiter-sidebar-layout .waiter-reserved-table{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.waiter-sidebar-layout .waiter-transfer{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.waiter-sidebar-layout .waiter-transfer svg{width:16px;height:16px}
+@media(min-width:950px){.waiter-notification-grid,.waiter-active-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.waiter-page.waiter-simple.waiter-sidebar-layout{grid-template-columns:48px minmax(0,1fr);gap:7px;padding:6px}.waiter-sidebar-layout .waiter-sidebar{padding:5px 1px}.waiter-sidebar-layout .waiter-card{padding:8px}.waiter-sidebar-layout .task-actions{margin-left:auto}.waiter-sidebar-layout .waiter-progress{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* V3 — vue globale en lecture seule et journal à part. */
+.waiter-global-plan .waiter-plan-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:5px 0 8px}
+.waiter-global-plan .waiter-plan-heading small{font-size:11px;color:var(--w-muted)}
+.waiter-sidebar-layout .waiter-global-plan .waiter-table-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:6px 0}
+.waiter-sidebar-layout .waiter-global-plan .plan-table{min-height:65px;padding:7px 5px;gap:3px;display:grid;align-content:center;border-radius:8px;font-size:12px}
+.waiter-global-plan .plan-table.mine{box-shadow:inset 0 0 0 1.5px #a95d3e}
+.waiter-global-plan .plan-table small{font-size:11px}
+.waiter-global-plan .plan-owner{font-weight:650;color:inherit}
+.waiter-history-list{list-style:none;padding:0;margin:0;background:var(--w-white);border:1px solid var(--w-line);border-radius:11px}
+.waiter-history-list li{display:flex;align-items:baseline;gap:12px;padding:10px 12px;border-bottom:1px solid var(--w-line);font-size:13px}
+.waiter-history-list li:last-child{border-bottom:0}
+.waiter-history-list time{font-variant-numeric:tabular-nums;font-weight:650;color:var(--w-muted);flex-shrink:0}
+@media(max-width:700px){.waiter-sidebar-layout .waiter-global-plan .waiter-table-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}

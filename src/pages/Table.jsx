@@ -8,7 +8,8 @@ import { useParams } from 'react-router-dom'
 import { socket, useJoin, useMessage } from '../socket.js'
 import { MSG } from '../../shared/messages.js'
 import { QRCodeSVG } from 'qrcode.react'
-import { canValidate, isPending } from '../../shared/rules.js'
+import { canValidate, isPending, isOpenShare } from '../../shared/rules.js'
+import { tableLayout } from '../../shared/tableLayout.js'
 import { CATEGORIES, DRINKS, DRINK_CATEGORIES, findDish, dishPhoto } from '../../shared/menu.js'
 import ConnectionBadge from '../components/ConnectionBadge.jsx'
 import SeatZone, { PhoneIcon, ClockIcon } from '../components/SeatZone.jsx'
@@ -32,6 +33,8 @@ export default function Table() {
   useEffect(() => {
     fetch('/api/info').then((r) => r.json()).then((d) => setIp(d.ip)).catch(() => {})
   }, [])
+
+  useEffect(()=>{if(!table?.open){setRecap(null);setJustSent(false);setDrinksSide(null);setDrinksSent(false)}},[table?.open])
 
   if (!table?.open) {
     return (
@@ -65,8 +68,8 @@ export default function Table() {
   // Une table installée depuis une réservation affiche uniquement les places prévues.
   // Une table ouverte manuellement conserve ses quatre places.
   const seatCount = Math.max(1, Math.min(4, table.seatLimit ?? 4))
-  const topSeats = seatCount === 1 ? [1] : seatCount === 2 ? [1] : seatCount === 3 ? [1] : [1, 2]
-  const bottomSeats = seatCount === 1 ? [] : seatCount === 2 ? [2] : seatCount === 3 ? [2, 3] : [3, 4]
+  const {top:topSeats,bottom:bottomSeats}=tableLayout(seatCount)
+  const openShares=table.items.filter(isOpenShare)
   // Dès que tous les plats de cette table sont prêts, prévenir les convives.
   // Une nouvelle commande non prête empêche d'afficher ce message.
   const orderReady = table.items.length > 0
@@ -109,8 +112,8 @@ export default function Table() {
   // Le serveur apporte une vague : la table montre où poser chaque assiette.
   // L'appel du serveur et les boissons restent accessibles des deux côtés.
   if (table.serving) {
-    const seatView = (number) => (
-      <div key={number} className="service-seat">
+    const seatView = (number,index) => (
+      <div key={number??`empty-${index}`} className="service-seat">
         {table.items.filter((i) => i.seat === number && i.status === 'pret' && findDish(i.dishId)?.category === table.serving.category)
           .map((i) => <img key={i.id} src={dishPhoto(i.dishId)} alt={findDish(i.dishId)?.name || ''} />)}
       </div>
@@ -173,9 +176,9 @@ export default function Table() {
   )
 
   return (
-    <div className={`tabletop seats-${seatCount}`}>
-      <div className={`row${topSeats.length === 1 ? ' single-seat' : ''}`}>
-        {topSeats.map((seat) => <div className="table-seat-slot" key={seat}>{zone(seat, seatCount !== 1)}</div>)}
+    <div className="tabletop fixed-seat-layout">
+      <div className="row">
+        {topSeats.map((seat,index) => <div className="table-seat-slot" key={seat??`empty-${index}`}>{seat?zone(seat,true):<EmptySlot flipped/>}</div>)}
       </div>
 
       <div className="center">
@@ -193,11 +196,7 @@ export default function Table() {
         <div className="center-action">
           {choosing ? (
             <div className="v4-center-mid">
-              <SharePlates
-                flipped
-                items={table.items.filter((i) => i.sharedWith && i.status === 'choisi')}
-                onJoin={(seat, itemId) => socket.emit(MSG.SHARE_JOIN, { tableId, seat, itemId })}
-              />
+
               <SendHub
                 topSeats={topSeats}
                 bottomSeats={bottomSeats}
@@ -205,10 +204,11 @@ export default function Table() {
                 ready={ready}
                 validated={validated}
                 total={clients}
+                waitingShare={openShares.length>0}
                 onSend={send}
               />
               <SharePlates
-                items={table.items.filter((i) => i.sharedWith && i.status === 'choisi')}
+                items={openShares}
                 onJoin={(seat, itemId) => socket.emit(MSG.SHARE_JOIN, { tableId, seat, itemId })}
               />
             </div>
@@ -253,8 +253,8 @@ export default function Table() {
       </div>
 
       {bottomSeats.length > 0 && (
-        <div className={`row${bottomSeats.length === 1 ? ' single-seat' : ''}`}>
-          {bottomSeats.map((seat) => <div className="table-seat-slot" key={seat}>{zone(seat, false)}</div>)}
+        <div className="row">
+          {bottomSeats.map((seat,index) => <div className="table-seat-slot" key={seat??`empty-${index}`}>{seat?zone(seat,false):<EmptySlot/>}</div>)}
         </div>
       )}
 
@@ -265,13 +265,17 @@ export default function Table() {
 
 // Le récap après l'envoi : chaque place voit ses plats glisser vers le centre de la table,
 // puis le médaillon confirme que la commande part en cuisine.
+function EmptySlot({flipped}){
+  return <div className={'table-empty-slot'+(flipped?' flipped':'')} aria-label="Place inoccupée"><span>COMCLICK</span></div>
+}
+
 function Recap({ items, topSeats, bottomSeats }) {
   const seatRow = (seats, row) => (
     <div className={'v4-recap-row ' + row}>
-      {seats.map((seat) => {
+      {seats.map((seat,index) => {
         const mine = items.filter((i) => i.seat === seat)
         return (
-          <div key={seat} className="v4-recap-seat">
+          <div key={seat??`empty-${index}`} className="v4-recap-seat">
             {mine.map((it, n) => (
               <img key={it.id} src={dishPhoto(it.dishId)} alt="" style={{ animationDelay: `${0.5 + n * 0.15}s` }} />
             ))}
@@ -296,13 +300,14 @@ function Recap({ items, topSeats, bottomSeats }) {
 // Le centre pendant la commande : un bouton rond, avec une pastille par place autour,
 // placée du côté de la place. Vert quand la personne a validé. Le texte est écrit
 // deux fois, une moitié tournée pour les places d'en face.
-function SendHub({ topSeats, bottomSeats, clients, ready, validated, total, onSend }) {
+function SendHub({ topSeats, bottomSeats, clients, ready, validated, total, waitingShare, onSend }) {
   const stateOf = (seat) => {
     const c = clients.find((x) => x.seat === seat)
     if (!c?.clientId) return 'free'
     return c.validated ? 'ok' : 'on'
   }
   const dot = (seat, row, i, n) => {
+    if(!seat)return null
     const side = n === 1 ? 'mid' : i === 0 ? 'left' : 'right'
     const state = stateOf(seat)
     return (
@@ -311,7 +316,7 @@ function SendHub({ topSeats, bottomSeats, clients, ready, validated, total, onSe
       </span>
     )
   }
-  const label = ready ? 'Envoyer' : `${validated} / ${total}`
+  const label = ready ? 'Envoyer' : waitingShare ? '½ en attente' : `${validated} / ${total}`
   return (
     <div className="v4-hub">
       {topSeats.map((s, i) => dot(s, 'top', i, topSeats.length))}
@@ -354,7 +359,6 @@ function SharePlates({ items, onJoin, flipped }) {
     <div className={'v4-shares' + (flipped ? ' flipped' : '')}>
       {items.map((item) => {
         const dish = findDish(item.dishId)
-        const n = item.sharedWith.length
         return (
           <div key={item.id} className="v4-share">
             <button
@@ -363,12 +367,12 @@ function SharePlates({ items, onJoin, flipped }) {
               onPointerMove={move}
               onPointerUp={up}
               onPointerCancel={() => setDrag(null)}
-              aria-label={'Partager ' + dish.name + ' : glissez vers votre zone'}
+              aria-label={'Prendre la moitié restante de ' + dish.name + ' : glissez vers votre zone'}
             >
               <img src={dishPhoto(item.dishId)} alt="" draggable={false} />
-              <span className="v4-share-count">{n} <PeopleIcon /></span>
+              <span className="v4-share-count">½</span>
             </button>
-            <span className="v4-share-hint" aria-hidden="true">Glisser</span>
+            <span className="v4-share-hint" aria-hidden="true">½ à prendre</span>
           </div>
         )
       })}
@@ -499,7 +503,8 @@ function MealMode({ tableId, topSeats, bottomSeats, seatClients = [], items, ass
 
   // La barre d'une place, collée au bord de la table devant le client.
   // Son panneau s'ouvre juste au-dessus, vers le milieu, sans toucher aux autres places.
-  const edge = (seat, flipped) => {
+  const edge = (seat, flipped,index) => {
+    if(!seat)return <div key={`empty-${index}`} className="v4-edge-wrap table-empty-edge" aria-hidden="true"/>
     const client = seatClients.find((c) => c.seat === seat)
     if (!client) return <div key={seat} />
     const panel = panels[seat]
@@ -515,8 +520,8 @@ function MealMode({ tableId, topSeats, bottomSeats, seatClients = [], items, ass
             onClose={() => close(seat)} onSent={() => sentFrom(seat, 'drinks')} />
         ) : (
         <div className="v4-edge">
-          <div className={'v4-edge-status ' + tone}>
-            <span className="v4-edge-icon" aria-hidden="true">{icon}</span>
+          <div className={'v4-edge-status ' + tone} role="status">
+            <span key={tone} className="v4-edge-icon" aria-hidden="true">{icon}</span>
             <span className="v4-edge-text"><strong>{title}</strong><span>{caption}</span></span>
           </div>
           <div className="v4-edge-actions">
@@ -548,12 +553,13 @@ function MealMode({ tableId, topSeats, bottomSeats, seatClients = [], items, ass
   return (
     <div className={'tabletop meal-mode v4-meal ' + tone}>
       <ConnectionBadge connected={connected} />
-      <div className="v4-edges top">{topSeats.map((s) => edge(s, true))}</div>
+      <div className="v4-edges top">{topSeats.map((s,i) => edge(s, true,i))}</div>
       <div className="v4-meal-middle" aria-hidden="true">
-        <div className="v4-plates">{topSeats.map((s) => <span key={s} className={seatClients.some((c) => c.seat === s) ? 'v4-plate-mark' : ''} />)}</div>
-        <div className="v4-plates">{bottomSeats.map((s) => <span key={s} className={seatClients.some((c) => c.seat === s) ? 'v4-plate-mark' : ''} />)}</div>
+        <div className="v4-plates">{topSeats.map((s,i) => <span key={s??`empty-${i}`} className={seatClients.some((c) => c.seat === s) ? 'v4-plate-mark' : 'v5-plate-empty'} />)}</div>
+        <div className="v5-table-sign"><span className="v5-sign-flip">Table {tableId}</span><i/><span>Table {tableId}</span></div>
+        <div className="v4-plates">{bottomSeats.map((s,i) => <span key={s??`empty-${i}`} className={seatClients.some((c) => c.seat === s) ? 'v4-plate-mark' : 'v5-plate-empty'} />)}</div>
       </div>
-      <div className="v4-edges bottom">{bottomSeats.map((s) => edge(s, false))}</div>
+      <div className="v4-edges bottom">{bottomSeats.map((s,i) => edge(s, false,i))}</div>
     </div>
   )
 }
@@ -570,11 +576,12 @@ function OrderStrip({ tableId, seat, client, items, connected, qrUrl, onClose, o
   const picks = client.picks ?? []
   const mine = items.filter((i) => i.seat === seat && i.status === 'choisi' && !i.sharedWith)
   const myShares = items.filter((i) => i.status === 'choisi' && i.sharedWith?.includes(seat))
-  const openShares = items.filter((i) => i.status === 'choisi' && i.sharedWith && !i.sharedWith.includes(seat))
+  const openShares = items.filter((i) => isOpenShare(i) && !i.sharedWith.includes(seat))
   const toSend = items.filter((i) => i.seat === seat && i.status === 'choisi')
   const blocked = toSend.some(isPending)
+  const waitingShare=toSend.some(isOpenShare)
   const total = mine.reduce((sum, i) => sum + findDish(i.dishId).price, 0)
-    + myShares.reduce((sum, i) => sum + findDish(i.dishId).price / i.sharedWith.length, 0)
+    + myShares.reduce((sum, i) => sum + findDish(i.dishId).price / 2, 0)
   // Les plats présélectionnés, plus ceux déjà gardés (même s'ils ne sont plus présélectionnés).
   const dishIds = [...new Set([...picks, ...mine.map((i) => i.dishId)])]
   const choose = (dishId) => socket.emit(MSG.ORDER_CHOOSE, { tableId, seat, dishId })
@@ -633,7 +640,7 @@ function OrderStrip({ tableId, seat, client, items, connected, qrUrl, onClose, o
                     <button key={it.id} className="v4-chip on" disabled={!connected || isPending(it)}
                       onClick={() => socket.emit(MSG.SHARE_LEAVE, { tableId, seat, itemId: it.id })}>
                       <img src={dishPhoto(it.dishId)} alt="" />
-                      <span className="v4-chip-text"><strong>{findDish(it.dishId).name}</strong><span>÷{it.sharedWith.length}</span></span>
+                      <span className="v4-chip-text"><strong>{findDish(it.dishId).name}</strong><span>½</span></span>
                       <span className="v4-chip-mark"><CheckSmall /></span>
                     </button>
                   ))}
@@ -641,7 +648,7 @@ function OrderStrip({ tableId, seat, client, items, connected, qrUrl, onClose, o
                     <button key={it.id} className="v4-chip share" disabled={!connected}
                       onClick={() => socket.emit(MSG.SHARE_JOIN, { tableId, seat, itemId: it.id })}>
                       <img src={dishPhoto(it.dishId)} alt="" />
-                      <span className="v4-chip-text"><strong>{findDish(it.dishId).name}</strong><span>÷{it.sharedWith.length + 1}</span></span>
+                      <span className="v4-chip-text"><strong>{findDish(it.dishId).name}</strong><span>½ restante</span></span>
                     </button>
                   ))}
                 </div>
@@ -655,8 +662,8 @@ function OrderStrip({ tableId, seat, client, items, connected, qrUrl, onClose, o
         {blocked
           ? <span className="v4-wait"><ClockIcon /> Réponse attendue</span>
           : <span className="v4-total">{total > 0 ? euros(total) : ''}</span>}
-        <button className="v4-strip-send" disabled={!connected || toSend.length === 0 || blocked} onClick={send}>
-          <SendIcon /><span>{toSend.length ? 'Envoyer' : 'Touchez un plat'}</span>
+        <button className="v4-strip-send" disabled={!connected || toSend.length === 0 || blocked || waitingShare} onClick={send}>
+          <SendIcon /><span>{waitingShare ? 'Partage en attente' : toSend.length ? 'Envoyer' : 'Touchez un plat'}</span>
         </button>
       </div>
     </section>

@@ -4,6 +4,7 @@ import Table from './pages/Table.jsx'
 import Mobile from './pages/Mobile.jsx'
 import Cuisine from './pages/Cuisine.jsx'
 import Waiter from './pages/Waiter.jsx'
+import Admin from './pages/Admin.jsx'
 import AppHome from './pages/app/AppHome.jsx'
 import Invite from './pages/app/Invite.jsx'
 
@@ -43,7 +44,7 @@ function Home() {
           <Link className="home-space-card" to="/serveur/2">
             <span className="home-space-number">02 / SERVICE · ZONE B</span>
             <span className="home-space-title">Serveur 2 <span>↗</span></span>
-            <span className="home-space-desc">Accueil partagé et service des tables 11 à 20.</span>
+            <span className="home-space-desc">Accueil partagé et service des tables affectées.</span>
           </Link>
           <Link className="home-space-card" to="/table/1">
             <span className="home-space-number">03 / TABLE</span>
@@ -72,7 +73,7 @@ function Home() {
           </Link>
         </div>
       </section>
-      <footer className="home-footer"><span>COMCLICK</span><span>LE DIGITAL AU SERVICE DE L'EXPÉRIENCE</span></footer>
+      <footer className="home-footer"><span>COMCLICK · <Link to="/admin">Administration</Link></span><span>LE DIGITAL AU SERVICE DE L'EXPÉRIENCE</span></footer>
     </main>
   )
 }
@@ -83,6 +84,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/admin" element={<Admin />} />
       <Route path="/serveur" element={<Waiter />} />
       <Route path="/serveur/:waiterId" element={<WaiterRoute />} />
       <Route path="/reception" element={<Navigate to="/serveur/1" replace />} />

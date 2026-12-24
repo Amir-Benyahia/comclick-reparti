@@ -1,0 +1,23 @@
+.admin-page{min-height:100vh;background:#f7f0e5;color:#4a3022;padding:24px clamp(16px,4vw,48px);font-family:system-ui,sans-serif}
+.admin-header,.admin-panel-heading,.admin-summary{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.admin-header a,.admin-panel-heading a{color:#a95d3e;text-decoration:none;font-weight:700;font-size:.86rem}
+.admin-header h1{font:400 2rem Georgia,serif;margin:6px 0 16px}
+.admin-summary{padding:14px 0 18px;font-size:.9rem;color:#836b58}.admin-summary strong{color:#4a3022}
+.admin-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.admin-panel{background:#fffaf3;border:1px solid #e6d6c6;border-radius:18px;padding:20px}
+.admin-panel h2{font-size:1.2rem;margin:0 0 16px}.admin-panel h3{margin:8px 0 0;font-size:1rem}
+.admin-table-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.admin-page button{cursor:pointer;min-height:44px;background:#a95d3e;color:white;border:0;border-radius:10px;padding:10px;font-weight:600}
+.admin-page button:disabled{opacity:.5;cursor:not-allowed}
+.admin-page button.admin-table{display:grid;gap:5px;text-align:left;background:#e6ecd9;color:#3c5736;border:1px solid #d5dfc4;padding:10px}
+.admin-page button.admin-table.occupied{background:#f9e3ce;color:#8a482e;border-color:#efc5a5}
+.admin-page button.admin-table.selected{outline:2px solid #a95d3e;outline-offset:2px}
+.admin-table strong{font-size:1.3rem}.admin-table span,.admin-table small{font-size:.72rem}
+.admin-page label{display:grid;gap:5px;font-size:.84rem;font-weight:650}.admin-page input,.admin-page select{min-width:0;width:100%;padding:10px;border:1px solid #e6d6c6;border-radius:8px;background:#fff;color:#4a3022}
+.admin-form,.admin-login{display:grid;gap:12px;margin-top:12px}.admin-login{max-width:500px;margin:auto}
+.admin-form p{font-size:.83rem;color:#836b58;margin:0}.admin-course{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.admin-courses{display:grid;gap:8px;margin:12px 0}.admin-courses>div{background:#f7f0e5;padding:10px;border-radius:8px}.admin-courses small{display:block;font-size:.78rem}
+.admin-page button.admin-danger{background:#a22d2d;width:100%}.admin-error,.admin-notice{padding:12px;border-radius:8px;background:#fce2e2;color:#8c2828}.admin-notice{background:#e5efdc;color:#3c5736}
+@media(max-width:850px){.admin-layout{grid-template-columns:1fr}}@media(max-width:450px){.admin-table-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.admin-header .badge{position:static!important}
+.admin-panel h2,.admin-panel h3{color:#4a3022}
