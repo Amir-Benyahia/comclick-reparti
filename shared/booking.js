@@ -2,7 +2,10 @@
 
 export const TABLES = 20 // vingt tables pour les deux serveurs
 export const TABLE_ORDER = Array.from({length: 10}, (_, i) => [i+1, i+11]).flat()
-export const waiterFor = id => Number(id) <= 10 ? 1 : 2
+const waiterAssignments = new Map()
+export const waiterFor = id => waiterAssignments.get(Number(id)) ?? (Number(id) <= 10 ? 1 : 2)
+// Affectations du restaurant (source autoritaire : processus serveur).
+export function assignWaiter(id, waiterId) { waiterAssignments.set(Number(id), Number(waiterId)) }
 export const SEATS_PER_TABLE = 4
 export const MAX_GUESTS = 8 // au-delà, on demande d'appeler le restaurant
 export const DAYS_AHEAD = 21 // on réserve sur 3 semaines

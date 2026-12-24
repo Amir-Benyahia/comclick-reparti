@@ -432,3 +432,47 @@ body .tabletop .zone.v4 .v4-drinks-grid { scrollbar-width: thin; scrollbar-color
 body .tabletop .zone.v4.empty { justify-content: center; align-items: center; }
 body .tabletop .zone.v4 .v4-head { justify-content: flex-end; }
 body .tabletop .zone.v4 .v4-hint svg { width: 42px; height: 42px; opacity: .55; }
+
+/* Quatre emplacements physiques fixes ; les places inoccupées ne réagissent pas. */
+.tabletop.fixed-seat-layout .row{grid-template-columns:repeat(2,minmax(0,1fr))}
+.table-empty-slot{flex:1;display:grid;place-items:center;min-width:0;min-height:0;border:1px dashed #cdbfae66;border-radius:20px;background:#fffaf316;color:#a98c7866;pointer-events:none}
+.table-empty-slot span{font-family:Georgia,serif;letter-spacing:.18em;font-size:clamp(.65rem,1.3vw,1.15rem)}
+.table-empty-slot.flipped{transform:rotate(180deg)}
+.tabletop .v4-edges,.tabletop .v4-plates{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tabletop .v4-share-plate img,.tabletop .v4-shared-chip img.half-dish{clip-path:inset(0 50% 0 0)}
+.v4-share-ghost{clip-path:inset(0 50% 0 0)}
+.mini-seat-empty{min-width:0;min-height:44px;border:1px dashed #d9c7b5;border-radius:10px;opacity:.5}
+
+/* V2 — ambiance douce, sans gêner les vrais plats ni les gestes des convives. */
+.tabletop.meal-mode.v4-meal{background:radial-gradient(ellipse at 50% 50%,#fdf8ee 0%,#f4ead9 62%,#ede0ca 100%);gap:0}
+.tabletop .v4-edges{padding:8px 10px;gap:9px}
+.tabletop .v4-edge-wrap{container-type:inline-size}
+.tabletop .v4-edge-wrap>.v4-edge:not(.v4-strip){height:auto;min-height:66px;padding:7px 9px;gap:7px;border-radius:13px;background:#fffdf6e8;border-color:#dfcdb8;box-shadow:0 3px 10px #784c2509}
+.tabletop .v4-edge-status{gap:7px;flex:1}
+.tabletop .v4-edge-icon{width:30px;height:30px;font-size:15px;animation:v5-status-in .42s ease-out both}
+.tabletop .v4-edge-status.ready .v4-edge-icon{animation:v5-ready-in .8s ease-out both}
+.tabletop .v4-edge-text strong{font-size:clamp(12px,1.3vw,16px);white-space:normal;line-height:1.2;overflow:visible}
+.tabletop .v4-edge-text span{font-size:clamp(10px,1vw,12px);line-height:1.25}
+.tabletop .v4-edge-actions{gap:4px}
+.tabletop .v4-edge-btn{width:clamp(49px,5.2vw,65px);height:46px;min-height:44px;padding:3px 2px;gap:3px;border-radius:9px;font-size:10px;line-height:1.1;transition:background .18s,border-color .18s,scale .14s}
+.tabletop .v4-edge-btn svg{width:17px;height:17px}
+.tabletop .v4-edge-btn:not(:disabled):active{scale:.96}
+.tabletop .v4-edge-badge{min-width:17px;height:17px;padding:0 3px;font-size:10px;top:-4px;right:-4px;animation:none}
+.tabletop .v4-meal-middle{position:relative;padding:1.4vh 8px;overflow:hidden}
+.tabletop .v4-plates{flex:1;align-items:center;padding:1vh 8px;min-height:0}
+.tabletop .v4-plate-mark{position:relative;display:grid;place-items:center;width:clamp(76px,16vh,160px);height:clamp(76px,16vh,160px);border:1px solid #d5bda366;outline:1px dashed #c9ab8a66;outline-offset:7px;background:radial-gradient(circle,#fffaf4 0 52%,#f6eadb 53% 62%,#fffaf4 63% 82%);box-shadow:0 5px 16px #72543b0d;opacity:.76;animation:v5-plate-in .55s ease-out both}
+.tabletop .v4-plate-mark::after{content:"";position:absolute;inset:10%;border-radius:50%;border:1px solid #deccb677}
+.tabletop.v4-meal.ready .v4-plate-mark{outline-color:#82996e;box-shadow:0 0 0 4px #a4b79720;transition:outline-color .4s,box-shadow .4s}
+.tabletop .v5-table-sign{display:flex;flex-direction:column;align-items:center;gap:5px;font:500 11px/1.1 Georgia,serif;letter-spacing:.12em;color:#9c8066;opacity:.62;pointer-events:none}
+.tabletop .v5-table-sign i{width:23px;height:1px;background:#c9ad8e}
+.tabletop .v5-sign-flip{transform:rotate(180deg)}
+.tabletop.fixed-seat-layout{background:radial-gradient(ellipse at center,#fbf6eb,#eee1cc 100%)}
+.tabletop.fixed-seat-layout .zone.v4{border-radius:16px;transition:border-color .22s,box-shadow .22s}
+.tabletop.fixed-seat-layout .table-empty-slot{background:#fffaf318;border-color:#cdbfae44}
+.tabletop .v4-dot{transition:background .25s,border-color .25s,color .25s}
+.tabletop .v4-send.ready{animation:v4-breathe 2.4s ease-in-out 2}
+@container(max-width:420px){.tabletop .v4-edge-wrap>.v4-edge:not(.v4-strip){flex-wrap:wrap;justify-content:space-between;gap:5px}.tabletop .v4-edge-status{flex-basis:100%}.tabletop .v4-edge-actions{width:100%;justify-content:space-evenly}.tabletop .v4-edge-btn{flex:1;max-width:78px;width:auto}.tabletop .v4-edge-text strong{font-size:12px}}
+@keyframes v5-status-in{from{opacity:.4;scale:.86}to{opacity:1;scale:1}}
+@keyframes v5-ready-in{0%{scale:.9;box-shadow:0 0 0 0 #82996e55}55%{scale:1.05;box-shadow:0 0 0 5px #82996e22}100%{scale:1;box-shadow:none}}
+@keyframes v5-plate-in{from{opacity:.25;scale:.97}to{opacity:.76;scale:1}}
+@media(prefers-reduced-motion:reduce){.tabletop .v4-edge-icon,.tabletop .v4-edge-status.ready .v4-edge-icon,.tabletop .v4-plate-mark,.tabletop .v4-send.ready,.tabletop .v4-edge-badge{animation:none!important}.tabletop .v4-edge-btn,.tabletop .v4-dot{transition:none!important}}

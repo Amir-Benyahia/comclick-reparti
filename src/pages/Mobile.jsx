@@ -206,7 +206,7 @@ export default function Mobile() {
                     <div className="phone-menu-foot">
                       <span className="phone-menu-price">{d.price} €</span>
                       {onTable && <span className="phone-menu-ontable">Sur la table ✓</span>}
-                      <button className="phone-share" disabled={!connected || openShares.some((i) => i.dishId === d.id)}
+                      <button className="phone-share" disabled={!connected || (table?.seatLimit??4)<2 || openShares.some((i) => i.dishId === d.id)}
                         onClick={() => proposeShare(d.id)} aria-label={'Proposer ' + d.name + ' à partager'}>
                         {openShares.some((i) => i.dishId === d.id) ? '⇄ Proposé' : '⇄ Partager'}
                       </button>
@@ -262,7 +262,7 @@ export default function Mobile() {
                       <div className="phone-dish-text">
                         <p className="phone-dish-name">{dish.name}</p>
                         <p className="phone-dish-meta">
-                          {it.sharedWith ? `${fmtPrice(shareOf(it, seat, dish.price))} · partagé à ${it.sharedWith.length}` : `${dish.price} €`}
+                          {it.sharedWith ? `${fmtPrice(shareOf(it, seat, dish.price))} · ½${it.sharedWith.length===1?' (en attente)':''}` : `${dish.price} €`}
                           {it.status !== 'choisi' && <ItemStatus status={it.status} />}
                         </p>
                       </div>

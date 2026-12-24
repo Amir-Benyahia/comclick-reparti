@@ -8,8 +8,8 @@ import { networkInterfaces } from 'node:os'
 import { Server } from 'socket.io'
 import { findDish, findDrink } from '../shared/menu.js'
 import { MSG, EDIT_DELAY_MS } from '../shared/messages.js'
-import { canSendGroup, canValidate, isPending } from '../shared/rules.js'
-import { TABLES, waiterFor, dateKey } from '../shared/booking.js'
+import { canSendGroup, canValidate, isPending, isOpenShare } from '../shared/rules.js'
+import { TABLES, waiterFor, assignWaiter, dateKey } from '../shared/booking.js'
 import * as resas from './reservations.js'
 import { restoreAccounts, syncContacts, listContacts } from './contacts.js'
 
@@ -45,10 +45,11 @@ try {
   const saved = JSON.parse(readFileSync(reservationFile,'utf8'))
   resas.reservations.push(...(saved.reservations || []).map(r=>r.status==='installee'?{...r,status:'terminee'}:{...r,receptionWaiter:null}))
   resas.waitlist.push(...(saved.waitlist || []))
+  for(const [id,owner] of Object.entries(saved.waiterAssignments||{})) if(tables[id]&&[1,2].includes(owner))assignWaiter(id,owner)
 } catch(e) { if(e.code!=='ENOENT') console.error('Réservations non restaurées:',e.message) }
 function saveReservations(){
   mkdirSync(dirname(reservationFile),{recursive:true})
-  writeFileSync(reservationFile+'.tmp',JSON.stringify({reservations:resas.reservations,waitlist:resas.waitlist},null,2),{mode:0o600})
+  writeFileSync(reservationFile+'.tmp',JSON.stringify({reservations:resas.reservations,waitlist:resas.waitlist,waiterAssignments:Object.fromEntries(Object.keys(tables).map(id=>[id,waiterFor(id)]))},null,2),{mode:0o600})
   renameSync(reservationFile+'.tmp',reservationFile)
 }
 
@@ -102,9 +103,25 @@ function sendTable(tableId) {
   for (const t of groupOf(tables[tableId])) {
     io.to('table:' + t.id).emit(MSG.TABLE_STATE, publicTable(t))
   }
-  io.to('cuisine').to('reception').emit(MSG.ALL_STATE, Object.values(tables))
+  io.to('cuisine').to('reception').to('admin').emit(MSG.ALL_STATE, Object.values(tables))
   for (const id of [1, 2]) io.to('serveur:' + id).emit(MSG.ALL_STATE, Object.values(tables).filter(t => waiterFor(t.id) === id))
+  sendAssignments()
 }
+
+// Vue commune en lecture seule : pas de commandes, de clients ou de données alimentaires.
+function assignmentState() {
+  return Object.values(tables).map(t => ({
+    id:t.id, waiterId:waiterFor(t.id), open:t.open, linked:t.linked,
+    seatLimit:t.seatLimit,
+    ending:t.open&&t.items.length>0&&t.items.every(i=>i.status==='servi'),
+  }))
+}
+function planReservations() {
+  return resas.reservations
+    .filter(r=>['confirmee','installee','terminee'].includes(r.status))
+    .map(({date,time,guests,tableIds,status})=>({date,time,guests,tableIds,status}))
+}
+function sendAssignments() { io.to('serveur').to('admin').emit(MSG.WAITER_ASSIGNMENTS, assignmentState()) }
 
 function waiterReservations() {
   return resas.reservations.map(({id, name, date, time, guests, placement, tableIds, status, walkIn, arrivedAt, receptionWaiter, note}) => ({id, name, date, time, guests, placement, tableIds, status, walkIn, arrivedAt, receptionWaiter, note}))
@@ -121,6 +138,7 @@ function contactsForWaiter(id) {
 function sendReservations() {
   try { saveReservations() } catch(e) { console.error("Échec de sauvegarde des réservations:",e.message) }
   syncContacts(resas.accounts, resas.reservations)
+  io.to('serveur').emit(MSG.WAITER_PLAN_RESERVATIONS, planReservations())
   for (const id of [1, 2]) {
     io.to('serveur:' + id).emit(MSG.WAITER_RESERVATIONS, reservationsForWaiter(id))
     io.to('serveur:' + id).emit(MSG.WAITER_CONTACTS, contactsForWaiter(id))
@@ -182,7 +200,7 @@ io.on('connection', (socket) => {
         ? Object.values(tables).filter(t => waiterFor(t.id) === socket.data.waiterId)
         : Object.values(tables))
       if (role === 'reception') sendReservations()
-      if (role === 'serveur') { socket.join('serveur:' + socket.data.waiterId); socket.emit(MSG.WAITER_RESERVATIONS, reservationsForWaiter(socket.data.waiterId)); socket.emit(MSG.WAITER_CONTACTS, contactsForWaiter(socket.data.waiterId)) }
+      if (role === 'serveur') { socket.join('serveur:' + socket.data.waiterId); socket.emit(MSG.WAITER_ASSIGNMENTS, assignmentState()); socket.emit(MSG.WAITER_PLAN_RESERVATIONS, planReservations()); socket.emit(MSG.WAITER_RESERVATIONS, reservationsForWaiter(socket.data.waiterId)); socket.emit(MSG.WAITER_CONTACTS, contactsForWaiter(socket.data.waiterId)) }
     }
     console.log(`[join] ${role}${tableId ? ' table ' + tableId : ''}`)
   })
@@ -258,9 +276,10 @@ io.on('connection', (socket) => {
   socket.on(MSG.RESA_ASSIGN, ({ id, tableIds }, reply) => {
     if (!socket.rooms.has('reception') && !socket.rooms.has('serveur')) return reply?.({error:'Accès réservé au personnel.'})
     const r=resas.find(id);
-    if (socket.rooms.has('serveur')) return reply?.({error:'Déplacement désactivé pour les serveurs.'})
+    if (socket.rooms.has('serveur') && (!r || r.status !== 'confirmee' || !r.tableIds.some(t=>waiterFor(t)===socket.data.waiterId))) return reply?.({error:'Réservation hors secteur ou déjà installée.'})
+    if(!Array.isArray(tableIds)||tableIds.some(t=>!Number.isInteger(Number(t))||!tables[Number(t)]))return reply?.({error:'Sélection de tables invalide.'})
     if(r?.date===dateKey(new Date()) && tableIds?.some(t=>tables[t]?.open))return reply?.({error:'Une table est actuellement occupée.'})
-    const res=resas.assign(id,tableIds??[]);reply?.({error:res.error});if(res.resa){sendReservations();sendDevice(res.resa.deviceId)}
+    const res=resas.assign(id,tableIds??[]);reply?.({error:res.error});if(res.resa){res.resa.receptionWaiter=null;sendReservations();sendDevice(res.resa.deviceId)}
   })
 
   // A l'arrivée du groupe, la réception l'installe sur les tables attribuées.
@@ -333,6 +352,95 @@ io.on('connection', (socket) => {
     if (res.error) return reply?.(res)
     res.resa.receptionWaiter = socket.data.waiterId
     seatReservation(res.resa.id, reply)
+  })
+  // Réaffectation du secteur : les tables couplées et les réservations groupées
+  // restent ensemble. Le serveur destinataire récupère les tâches en cours.
+  socket.on(MSG.TABLE_ASSIGN_WAITER, ({tableId, waiterId}, reply) => {
+    const id=Number(tableId), target=Number(waiterId)
+    if ((!isWaiter() && !socket.rooms.has('admin')) || !tables[id] || ![1,2].includes(target))
+      return reply?.({error:'Affectation invalide.'})
+    // Les serveurs transmettent uniquement leurs tables occupées ou réservées.
+    // Les affectations des tables entièrement libres restent du ressort de l'admin.
+    if (!socket.rooms.has('admin')) {
+      const reserved=resas.reservations.some(r=>r.status==='confirmee' &&
+        r.date>=dateKey(new Date()) && r.tableIds.includes(id))
+      if (!owns(id) || (!tables[id].open && !reserved))
+        return reply?.({error:'Seule une de vos tables occupées ou réservées peut être transférée.'})
+    }
+    const ids=new Set([id])
+    let previousSize
+    do {
+      previousSize=ids.size
+      for (const tid of [...ids]) if(tables[tid].linked) ids.add(tables[tid].linked)
+      for (const r of resas.reservations) if ((r.status==='installee'||(r.status==='confirmee'&&r.date>=dateKey(new Date()))) && r.tableIds.some(t=>ids.has(t))) r.tableIds.forEach(t=>ids.add(t))
+    } while(ids.size!==previousSize)
+    for (const tid of ids) {
+      assignWaiter(tid,target)
+      if(tables[tid].serving) tables[tid].serving.waiterId=target
+      delete tables[tid].courseHelp
+    }
+    for (const r of resas.reservations) if(r.status==='confirmee' && r.tableIds.some(t=>ids.has(t))) r.receptionWaiter=null
+    for(const tid of ids) sendTable(tid)
+    sendReservations()
+    reply?.({ok:true, tableIds:[...ids]})
+  })
+
+  // Console de démonstration : les actions ne sont possibles qu'après connexion admin.
+  // En déploiement, définir COMCLICK_ADMIN_TOKEN côté serveur.
+  socket.on(MSG.ADMIN_LOGIN, ({token}={}, reply) => {
+    const secret=process.env.COMCLICK_ADMIN_TOKEN
+    if ((secret && token!==secret) || (!secret && process.env.NODE_ENV==='production'))
+      return reply?.({error:'Code administrateur incorrect ou non configuré.'})
+    socket.join('admin')
+    socket.emit(MSG.ALL_STATE,Object.values(tables))
+    socket.emit(MSG.WAITER_ASSIGNMENTS,assignmentState())
+    reply?.({ok:true})
+  })
+
+  socket.on(MSG.ADMIN_INIT, ({tableId, seats, courses, drinkId, drinkServed}, reply) => {
+    const id=Number(tableId), count=Number(seats)
+    if(!socket.rooms.has('admin')) return reply?.({error:'Accès administrateur requis.'})
+    if(!tables[id] || tables[id].open || !Number.isInteger(count) || count<1 || count>SEATS)
+      return reply?.({error:'Choisissez une table fermée et 1 à 4 places.'})
+    const lines=Array.isArray(courses)?courses:[]
+    const statuses=['choisi','envoye','preparation','pret','servi']
+    if(lines.length>3 || lines.some(l=>!l||typeof l!=='object') || new Set(lines.map(l=>courseOf(l))).size!==lines.length ||
+        lines.some(l=>!COURSES.includes(courseOf(l))||!statuses.includes(l.status)) ||
+        (drinkId && !findDrink(drinkId))) return reply?.({error:'Configuration invalide.'})
+    // Une étape passée ne peut pas rester non servie derrière une étape déjà servie.
+    const sorted=[...lines].sort((a,b)=>COURSES.indexOf(courseOf(a))-COURSES.indexOf(courseOf(b)))
+    if(sorted.some((l,i)=>l.status==='servi'&&sorted.slice(0,i).some(p=>p.status!=='servi')))
+      return reply?.({error:'Les étapes servies doivent se suivre dans l’ordre du repas.'})
+    const t=emptyTable(id,true,count)
+    for(let seat=1;seat<=count;seat++){
+      if(lines.length||drinkId) openSeat(t,seat)
+      for(const line of sorted){
+        const item={id:Date.now()+Math.random(),seat,dishId:line.dishId,status:line.status,mods:null,request:null}
+        if(line.status!=='choisi')item.sentAt=Date.now()
+        if(['pret','servi'].includes(line.status))item.readyAt=Date.now()
+        t.items.push(item)
+      }
+    }
+    if(drinkId){
+      const d=findDrink(drinkId)
+      t.drinkOrders=[{id:Date.now()+Math.random(),served:!!drinkServed,items:Array.from({length:count},(_,i)=>({seat:i+1,drinkId:d.id,name:d.name,price:d.price,qty:1}))}]
+    }
+    const sent=sorted.filter(l=>l.status!=='choisi')
+    const lastServed=sent.filter(l=>l.status==='servi').at(-1)
+    if(lastServed) t.service={category:courseOf(lastServed),servedAt:Date.now(),finishedAt:null}
+    else if(sent.length) t.service={category:courseOf(sent[0]),servedAt:null,finishedAt:null}
+    tables[id]=t;sendTable(id);reply?.({ok:true})
+  })
+  socket.on(MSG.ADMIN_CLOSE, ({tableId}, reply) => {
+    if(!socket.rooms.has('admin')) return reply?.({error:'Accès administrateur requis.'})
+    const t=tables[Number(tableId)]
+    if(!t?.open) return reply?.({error:'Table déjà fermée ou inconnue.'})
+    const ids=groupOf(t).map(x=>x.id)
+    for(const id of ids) tables[id]=emptyTable(id)
+    for(const r of resas.reservations) if(r.status==='installee'&&r.tableIds.some(id=>ids.includes(id))){r.status='terminee';sendDevice(r.deviceId)}
+    for(const id of ids) sendTable(id)
+    for(const w of resas.checkWaitlist(dateKey(new Date()))) sendDevice(w.deviceId)
+    sendReservations();reply?.({ok:true})
   })
   socket.on(MSG.TABLE_RELEASE, ({tableId}, reply) => {
     const table = tables[tableId]
@@ -530,7 +638,7 @@ io.on('connection', (socket) => {
     const table = tables[tableId]
     const client = getClient(table, seat)
     const item = table?.items.find((i) => i.id === itemId)
-    if (!client || !item || item.seat !== seat || item.status !== 'choisi' || isPending(item)) return
+    if (!client || !item || item.seat !== seat || item.status !== 'choisi' || item.sharedWith || isPending(item)) return
     table.items = table.items.filter((i) => i.id !== itemId)
     if (client.editing === itemId) client.editing = null
     client.validated = false
@@ -575,7 +683,7 @@ io.on('connection', (socket) => {
     const table = tables[tableId]
     const client = getClient(table, seat)
     const mine = table?.items.filter((i) => i.seat === seat && i.status === 'choisi') ?? []
-    if (!client || mine.length === 0 || mine.some(isPending)) return
+    if (!client || mine.length === 0 || mine.some(i=>isPending(i)||isOpenShare(i))) return
     for (const item of mine) { item.status = 'envoye'; item.sentAt = Date.now() }
     if (!table.service || table.service.done) {
       const next = orderedCourses(table).find((c) => mine.some((i) => courseOf(i) === c))
@@ -619,7 +727,7 @@ io.on('connection', (socket) => {
   socket.on(MSG.SHARE_PROPOSE, ({ tableId, clientId, dishId }) => {
     const table = tables[tableId]
     const client = table?.clients.find((c) => c.clientId === clientId)
-    if (!client || !findDish(dishId)) return
+    if (!client || table.seatLimit < 2 || !findDish(dishId)) return
     const open = table.items.filter((i) => i.sharedWith && i.status === 'choisi')
     if (open.some((i) => i.dishId === dishId) || open.length >= 4) return
     table.items.push({ id: Date.now() + Math.random(), dishId, seat: client.seat, status: 'choisi', mods: null, request: null, sharedWith: [client.seat] })
@@ -631,7 +739,7 @@ io.on('connection', (socket) => {
     const table = tables[tableId]
     const client = getClient(table, seat)
     const item = table?.items.find((i) => i.id === itemId)
-    if (!client?.clientId || !item?.sharedWith || item.status !== 'choisi' || item.sharedWith.includes(seat)) return
+    if (!client?.clientId || !item || !isOpenShare(item) || isPending(item) || item.sharedWith.includes(seat)) return
     item.sharedWith = [...item.sharedWith, seat].sort((a, b) => a - b)
     for (const c of table.clients) if (item.sharedWith.includes(c.seat)) c.validated = false
     sendTable(tableId)
@@ -864,7 +972,9 @@ io.on('connection', (socket) => {
 })
 
 function localIp() {
-  for (const list of Object.values(networkInterfaces())) {
+  let interfaces
+  try { interfaces=networkInterfaces() } catch { return 'localhost' }
+  for (const list of Object.values(interfaces)) {
     for (const net of list) {
       if (net.family === 'IPv4' && !net.internal) return net.address
     }

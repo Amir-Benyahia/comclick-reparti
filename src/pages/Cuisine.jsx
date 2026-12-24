@@ -101,6 +101,7 @@ export default function Cuisine() {
   const connected = useJoin('cuisine')
   const [tables, setTables] = useState([])
   const [view, setView] = useState('all')
+  const [historyOpen,setHistoryOpen] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   // Un vrai chrono visible : rafraîchi chaque seconde, sans requête réseau.
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
@@ -162,13 +163,16 @@ export default function Cuisine() {
     .filter(table => table.items.length > 0)
     .sort((a, b) => a.id - b.id)
 
+  const allReady = t=>t.items.length>0&&t.items.every(i=>i.status==='pret'&&!['en_attente','alternative'].includes(i.request?.status))
+  const ticketLevel = t=>allReady(t)?'ready':(['now','early','later'][priority(t,current.name).rank])
   const levels = [
     { key: 'all', label: 'Toutes', count: tickets.length },
-    { key: 'now', label: 'À préparer', count: tickets.filter(t => priority(t, current.name).rank === 0).length },
-    { key: 'early', label: 'À anticiper', count: tickets.filter(t => priority(t, current.name).rank === 1).length },
-    { key: 'later', label: 'Plus tard', count: tickets.filter(t => priority(t, current.name).rank === 2).length },
+    { key: 'now', label: 'À préparer', count: tickets.filter(t => ticketLevel(t)==='now').length },
+    { key: 'early', label: 'À anticiper', count: tickets.filter(t => ticketLevel(t)==='early').length },
+    { key: 'later', label: 'Plus tard', count: tickets.filter(t => ticketLevel(t)==='later').length },
+    { key: 'ready', label: 'Prêtes', count: tickets.filter(allReady).length },
   ]
-  const visibleTickets = tickets.filter(t => view === 'all' || priority(t, current.name).rank === ({ now: 0, early: 1, later: 2 }[view]))
+  const visibleTickets = tickets.filter(t => view === 'all' || ticketLevel(t)===view)
 
   function answerRequest(tableId, itemId, accepted) {
     socket.emit(MSG.EDIT_ANSWER, { tableId, itemId, accepted })
@@ -177,15 +181,19 @@ export default function Cuisine() {
   return (
     <main className="page kitchen-station-page kitchen-v4">
       <header className="k4-header">
-        <div className="k4-brandline">
-          <ConnectionBadge connected={connected} />
-        </div>
         <div className="k4-heading">
           <h1>{current.name}</h1>
+          <div className="k4-header-actions">
+            <button type="button" className={'k4-history-toggle'+(historyOpen?' active':'')} aria-label={historyOpen?'Revenir aux commandes':'Historique des commandes servies'} title={historyOpen?'Revenir aux commandes':'Historique des commandes servies'} aria-pressed={historyOpen} onClick={()=>setHistoryOpen(v=>!v)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 2.6 6.4M3 12V5m0 7h7M12 7v5l3 2"/></svg>
+            </button>
+            <ConnectionBadge connected={connected} />
+          </div>
         </div>
         {/* Chaque cuisinier garde son poste : pas de navigation entre stations. */}
       </header>
 
+      {!historyOpen&&<>
       <section className="k4-toolbar" aria-label="Filtres de priorité">
         <div className="k4-filters">
           {levels.map(level => <button key={level.key} className={`k4-filter ${view === level.key ? 'active' : ''}`} type="button" aria-pressed={view === level.key} onClick={() => setView(level.key)}>{level.label}<span>{level.count}</span></button>)}
@@ -201,23 +209,13 @@ export default function Cuisine() {
             <div className="k4-ticket-head">
               <div className="k4-ticket-top">
                 <div className="k4-table-title">
-                  <span className="k4-table-icon" aria-hidden="true">T</span>
-                  <div><h2>Table {table.id}</h2></div>
+                  <h2>Table {table.id}</h2>
+                  <span className="k4-elapsed" title="Depuis l’envoi">◷ {elapsed(Math.min(...table.items.map(i => i.sentAt || Number.MAX_SAFE_INTEGER)), now)}</span>
                 </div>
-                <span className={`k4-priority priority-${priority(table, current.name).rank}`} title={priority(table, current.name).reason}>{priority(table, current.name).label}</span>
+                {allReady(table)?<span className="k4-priority priority-ready">✓ Prêt</span>:<span className={`k4-priority priority-${priority(table, current.name).rank}`} title={priority(table, current.name).reason}>{priority(table, current.name).label}</span>}
               </div>
               
-              <div className="k4-ticket-metrics">
-                <span title="Depuis l’envoi">◷ <strong>{elapsed(Math.min(...table.items.map(i => i.sentAt || Number.MAX_SAFE_INTEGER)), now)}</strong></span>
-              </div>
             </div>
-            {(() => {
-              const categoryItems = (tables.find((t) => t.id === table.id)?.items ?? [])
-                .filter((item) => findDish(item.dishId)?.category === current.name && item.status !== 'choisi')
-              const allReady = categoryItems.length > 0 && categoryItems.every((item) => ['pret', 'servi'].includes(item.status))
-                && categoryItems.some((item) => item.status === 'pret')
-              return allReady ? <p className="kitchen-station-sent">✓ Prêt à servir</p> : null
-            })()}
             <div className="kitchen-station-items">
               {groupItems(table).map((group) => {
                 const item = group.first
@@ -238,11 +236,11 @@ export default function Cuisine() {
                       <div className="k4-dish-title">
                         <strong>{dish?.name ?? 'Plat inconnu'}</strong>
                         {item.sharedWith?.length > 0 && <span className="k4-shared" title="Une seule assiette à partager entre les convives">À partager · {item.sharedWith.length} pers.</span>}
-                        <span className={`k4-state state-${item.status}`}>{({envoye: "À lancer", preparation: "En préparation", pret: "Prêt", choisi: "Demande"})[item.status] ?? item.status}</span>
+                        {item.status!=='pret'&&<span className={`k4-state state-${item.status}`}>{({envoye: "À lancer", preparation: "En préparation", choisi: "Demande"})[item.status] ?? item.status}</span>}
                       </div>
                       <p className="kitchen-priority-times"><span>≈ {PREP_MINUTES[item.dishId] ?? 8} min de préparation</span>{current.name === 'Desserts' && ['tarte', 'pavlova'].includes(item.dishId) && priority(table,current.name).rank > 0 ? ' · Finition au service' : ''}</p>
                       {item.sharedWith?.length > 0 && <p className="kitchen-station-seats"><strong>Une assiette à partager</strong></p>}
-                      {count > 1 && <p className="kitchen-station-seats">{count} portions</p>}
+
                       {group.items.map((portion) => {
                         const client = (table.clients ?? []).find((c) => c.seat === portion.seat)
                         const mods = modsSummary(portion.mods)
@@ -285,10 +283,12 @@ export default function Cuisine() {
           </section>
         ))}
       </div>
-      {servedHistory.length > 0 && (
+      </>}
+      {historyOpen && (
         <section className="k4-history" aria-labelledby="k4-history-title">
-          <h2 id="k4-history-title">Commandes déjà servies</h2>
-          <p>Les anciennes commandes restent consultables tant que la table est ouverte. Elles ne sont plus à préparer.</p>
+          <div className="k4-history-heading"><h2 id="k4-history-title">Commandes déjà servies</h2><button className="k4-back" onClick={()=>setHistoryOpen(false)}>Retour aux commandes</button></div>
+          <p>Historique des tables actuellement ouvertes.</p>
+          {!servedHistory.length&&<p className="k4-empty">Aucune commande servie.</p>}
           {servedHistory.map(table => (
             <div className="k4-history-table" key={table.id}>
               <h3>Table {table.id}</h3>
